@@ -17,7 +17,20 @@ COLS = ['month','sku','nomats','desc','brand','cat','cls','fsrc','status','OI','
         'Bstar','absB','covered','free','soh','gi','outs']
 
 # ---------------------------------------------------------------- data
-def load_panel(xlsx, classes=None):
+def load_extra(xlsx, extra_csv):
+    """Sum extra closing columns (from extract_closings.py) over each SKU's NOMATs, per month."""
+    d = pd.read_excel(xlsx, sheet_name='SKU-month detail', header=2)
+    d.columns = COLS
+    m = d[['sku', 'nomats']].astype(str).drop_duplicates()
+    m = m.assign(nomat=m.nomats.str.split(',')).explode('nomat')[['sku', 'nomat']].drop_duplicates()
+    m['nomat'] = m.nomat.str.strip()
+    x = pd.read_csv(extra_csv, dtype={'nomat': str})
+    x = x.merge(m, on='nomat')
+    x['month'] = pd.PeriodIndex(x['month'], freq='M')
+    cols = ['inq_sdd', 'sc_block', 'waiting', 'free_stock', 'soh']
+    return x.groupby(['sku', 'month'])[cols].sum().reset_index()
+
+def load_panel(xlsx, classes=None, extra=None):
     d = pd.read_excel(xlsx, sheet_name='SKU-month detail', header=2)
     d.columns = COLS
     d['month'] = pd.PeriodIndex(d['month'].astype(str), freq='M')
@@ -33,6 +46,10 @@ def load_panel(xlsx, classes=None):
     p = p.join(meta, on='sku')
     p['cat'] = p['cat'].fillna('Other')
     p['hq_class'] = 'NA'
+    if extra:
+        p = p.merge(load_extra(xlsx, extra), on=['sku', 'month'], how='left')
+        for c in ['inq_sdd', 'sc_block', 'waiting', 'free_stock', 'soh']:
+            p[c] = p[c].fillna(0)
     if classes and os.path.exists(classes):
         c = pd.read_csv(classes, dtype=str)
         m = dict(zip('A' + c.article_code, c.hq_class))
@@ -59,6 +76,10 @@ def add_features(p, hq_col='F_orig'):
     p['trend'] = p.oi_l1.fillna(0) - p.oi_l3.fillna(0)
     p['vol3'] = L.std(axis=1)
     p['moy'] = p.month.dt.month
+    if 'waiting' in p:   # end-of-last-month values only (known at plan time)
+        for c in ['inq_sdd', 'sc_block', 'waiting', 'free_stock', 'soh']:
+            p[c + '_l1'] = g[c].shift(1)
+        p['backlog_l1'] = p.sc_block_l1.fillna(0) + p.waiting_l1.fillna(0)
     p['has_orig'] = (p.HQ > 0).astype(int)
     p['m0'] = 0.5 * (p.ma3 + np.where(p.has_orig.astype(bool), p.hq_adj_o, p.ma3))
     return p
@@ -84,13 +105,15 @@ def ridge_fit_predict(tr, te, alpha=1.0):
     m = Ridge(alpha=alpha, fit_intercept=True).fit(X(tr), tr.OI.values / s_tr, sample_weight=s_tr)
     return np.maximum(0, m.predict(X(te)) * scale_of(te))
 
+EXTRA = ['inq_sdd_l1', 'backlog_l1', 'free_stock_l1', 'soh_l1']
+
 def lgb_fit_predict(tr, te, seed=0):
-    feats = NUM + ['moy','cat','hq_class']
+    feats = NUM + [c for c in EXTRA if c in tr] + ['moy','cat','hq_class']
     def X(df):
         x = df[feats].copy()
         s = scale_of(df)
-        for c in ['oi_l1','oi_l2','oi_l3','oi_l6','fo_l1','ma3','ma6','HQ','hq_adj_o','trend','vol3','m0']:
-            x[c] = x[c] / s                                       # relative features
+        for c in ['oi_l1','oi_l2','oi_l3','oi_l6','fo_l1','ma3','ma6','HQ','hq_adj_o','trend','vol3','m0'] + [c for c in EXTRA if c in x]:
+            x[c] = x[c].fillna(0) / s                                       # relative features
         for c in ['cat','hq_class']:
             x[c] = x[c].astype('category')
         return x
@@ -108,7 +131,7 @@ def lgb_fit_predict(tr, te, seed=0):
 def stack_fit_predict(tr, te):
     """Learned M0: non-negative weights on the simple building blocks, no intercept, L1-ish via weights."""
     from scipy.optimize import nnls
-    cols = ['ma3', 'hq_adj_o', 'oi_l1', 'HQ']
+    cols = ['ma3', 'hq_adj_o', 'oi_l1', 'HQ'] + (['backlog_l1'] if 'backlog_l1' in tr else [])
     A = tr[cols].fillna(0).values; y = tr.OI.values
     w, _ = nnls(A, y)
     return te[cols].fillna(0).values @ w
@@ -223,11 +246,12 @@ if __name__ == '__main__':
     ap = argparse.ArgumentParser()
     ap.add_argument('--baseline', required=True)
     ap.add_argument('--classes', default=None)
+    ap.add_argument('--extra', default=None, help='closings_extra.csv from extract_closings.py (optional)')
     ap.add_argument('--out', default='ml_out')
     a = ap.parse_args()
     os.makedirs(a.out, exist_ok=True)
     pd.set_option('display.width', 250); pd.set_option('display.max_columns', 30)
-    panel = load_panel(a.baseline, a.classes)
+    panel = load_panel(a.baseline, a.classes, a.extra)
     for regime, col in [('strict_orig', 'F_orig'), ('rev_known', 'F')]:
         ev = walk_forward(add_features(panel, col))
         res, monthly = report(ev, tag=f' [{regime}]')

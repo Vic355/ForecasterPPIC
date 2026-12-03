@@ -4,12 +4,23 @@ Walk-forward test of the Demand Estimate (P) against the HQ forecast, Nov '25 to
 
 ## Run
 
+**Easiest:** open `Serang_forecaster_backtest.ipynb` in Google Colab or VS Code and run all cells. It asks for the
+baseline workbook (and optionally the closing .xls files) and saves `results/forecaster_backtest.xlsx`.
+
+From the command line:
+
 ```bash
 python -m venv .venv && . .venv/bin/activate
 pip install -r ml/requirements.txt
 python ml/backtest.py --baseline "Baseline HQ Serang Aug25-Nov26.xlsx" \
     --classes data/sku_class_hq.csv --out ml/results
+# optional extra inputs from the raw closings (INQ.Ord, SC Block, Waiting Prod., stock):
+python ml/extract_closings.py closings/*.xls --out closings_extra.csv   # then add --extra closings_extra.csv
 ```
+
+`extract_closings.py` takes the closing month from the report's date cell, which is often the next month.
+The notebook instead matches each file to the baseline month by OI per NOMAT.
+Weekly OI (W1-W5) is not used: W1-W5 Total equals Order In on only 25% of SKU rows, and Feb '26 repeats Jan '26.
 
 Input is the cleaned panel in sheet `SKU-month detail` of the baseline workbook (one row per SKU per month,
 NOMATs merged by Article Code, OI joined to the row carrying its forecast, non-tissue dropped).
