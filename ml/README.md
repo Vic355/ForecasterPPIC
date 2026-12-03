@@ -1,0 +1,37 @@
+# Forecaster backtest (Serang, SRG CT)
+
+Walk-forward test of the Demand Estimate (P) against the HQ forecast, Nov '25 to Nov '26.
+
+## Run
+
+```bash
+python -m venv .venv && . .venv/bin/activate
+pip install -r ml/requirements.txt
+python ml/backtest.py --baseline "Baseline HQ Serang Aug25-Nov26.xlsx" \
+    --classes data/sku_class_hq.csv --out ml/results
+```
+
+Input is the cleaned panel in sheet `SKU-month detail` of the baseline workbook (one row per SKU per month,
+NOMATs merged by Article Code, OI joined to the row carrying its forecast, non-tissue dropped).
+Only rows with status `used` are scored, the same rows as the HQ baseline.
+
+## Method
+
+- One row per SKU per month, target = Order In. Inputs: OI lags 1/2/3/6, 3- and 6-month averages,
+  HQ forecast for the month, HQ's recent OI/F ratio (clipped 0.5 to 1.5), trend, volatility,
+  month of year, category, HQ class.
+- Walk-forward: to predict month M, train only on months before M.
+- Two regimes: `strict_orig` uses HQ ORIG for the target month (known before the month starts);
+  `rev_known` assumes HQ REV is known when the buffer is set.
+- Models: M0 simple estimate (average of 3-month OI average and HQ x OI/F ratio), learned non-negative
+  weights on those building blocks (NNLS), pooled ridge, pooled LightGBM (L1 loss on OI/scale, weighted
+  by scale, i.e. it optimises sum |P - OI|), LightGBM correction on M0, and a blend.
+- Buffer = max(0, P(1+S) - F), F = HQ REV (fixed). S is raised until volume coverage equals the mill
+  tier rule's coverage, so buffer sizes are compared at the same service level.
+
+## Metrics (in `results/metrics_*.csv`)
+
+accuracy = 1 - sum|P - OI| / sum OI · bias = sum P / sum OI - 1 ·
+direction = share of SKU-months with sign(P - OI last month) = sign(OI - OI last month) ·
+add_precision = of SKUs where P > F, share where OI > F (`_10pct`: P > 1.1 F) ·
+buf_* = buffer per month, coverage, buffer used % and plan accuracy at equal volume coverage.
