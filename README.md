@@ -388,3 +388,7 @@ The **Asisten** button (bottom right, every tab) opens a chat panel.
   2. **Workers AI on the Cloudflare site** (`/api/ask` in `src/index.js`, model `@cf/meta/llama-3.1-8b-instruct`, override with the `AI_MODEL` variable). On the Workers Free plan the daily free allowance just runs out (no charge); on a Workers Paid plan usage beyond the allowance is billed. The endpoint only accepts calls from the app's own origin.
   3. Otherwise rules only.
   The engine gets the facts the app computed and is told to use nothing else; data changes it suggests come back as rule commands that still need Terapkan.
+
+## Forecaster backtest (Python)
+
+`ml/` holds the walk-forward backtest of the Demand Estimate against the HQ forecast. See `ml/README.md`.
