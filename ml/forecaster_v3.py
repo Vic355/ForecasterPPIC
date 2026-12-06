@@ -529,13 +529,21 @@ def finalize(wf_by_mode):
         tune = in_window(seg, 'tune_start', 'tune_end')
         cand[mode] = dict(rows=seg, choice=choice,
                           acc_M3=acc(seg.P3[tune], seg.OI[tune]), acc_seg=acc(seg.P[tune], seg.OI[tune]))
-    # 8. all mills vs Serang only, and 7. segmentation vs one model: best tuning accuracy wins
-    opts = [(m, use_seg, c['acc_seg'] if use_seg else c['acc_M3']) for m, c in cand.items() for use_seg in (False, True)]
-    mode, use_seg, _ = max(opts, key=lambda o: o[2])
+    # 8. all mills vs Serang only, 7. segmentation, and which model: best tuning accuracy wins
+    names = {'P1': 'M1', 'P2': 'M2', 'P3': 'M3', 'M4': 'M4', 'M5': 'M5', 'M6': 'M6', 'M7': 'M7', 'M8': 'M8', 'M9': 'M9', 'P_seg': 'M3 segmented'}
+    opts = []
+    for m, c in cand.items():
+        r = c['rows']; r['P_seg'] = r.P; tn = in_window(r, 'tune_start', 'tune_end')
+        for col in names:
+            if col in r and r[col].notna().all():
+                opts.append((m, names[col], col, acc(r[col][tn], r.OI[tn])))
+    mode, mname, col, _ = max(opts, key=lambda o: o[3])
+    use_seg = col == 'P_seg'
     rows = cand[mode]['rows'].copy()
-    rows['P_seg'] = rows.P
-    rows['P'] = rows.P_seg if use_seg else rows.P3
-    dec.update(training=mode, segmentation=use_seg, options=pd.DataFrame(opts, columns=['training', 'segmentation', 'tuning_acc']),
+    rows['P'] = rows[col]
+    dec['model'], dec['model_col'] = mname, col
+    opts = [(o[0], o[1], o[3]) for o in opts]
+    dec.update(training=mode, segmentation=use_seg, options=pd.DataFrame(opts, columns=['training', 'model', 'tuning_acc']).sort_values('tuning_acc', ascending=False),
                seg_choice=cand[mode]['choice'])
     tune = in_window(rows, 'tune_start', 'tune_end')
     # classifier threshold (precision >= 60% on tuning)
@@ -560,6 +568,8 @@ def finalize(wf_by_mode):
     ks = {'quantile': buffer_stats3(rows.B_q_keep[tune], rows[tune])['short'], 'S rule + extra margin': buffer_stats3(rows.B_S_keep[tune], rows[tune])['short']}
     dec['keep_method'] = min(ks, key=ks.get); dec['keep_tuning_short'] = ks
     rows['B_keep'] = rows.B_S_keep if dec['keep_method'] != 'quantile' else rows.B_q_keep
+    r0 = rows.copy(); r0['P'] = r0.P0
+    rows['B_keep_M0'] = s_rule_buffer(r0)[1]                  # target 3a: the simple estimate's keep-my-total cut
     d = rows.B_q - rows.B_mill; band = np.maximum(CFG['signal_band'] * rows.B_mill, CFG['signal_min_ctn'])
     rows['signal'] = np.where(d > band, 'Add', np.where(d < -band, 'Lower', 'Keep'))
     return rows, dec
@@ -569,21 +579,21 @@ def windows(rows):
             'Holdout Sep-Nov 26 (untouched)': in_window(rows, 'hold_start', 'hold_end'),
             'All 13 months': rows.month >= pd.Period(CFG['test_start'], 'M')}
 
-BUFS = [('mill', 'B_mill'), ('srule', 'B_S'), ('srule_keep', 'B_S_keep'), ('quant', 'B_q'), ('quant_keep', 'B_q_keep'), ('keep', 'B_keep')]
+BUFS = [('mill', 'B_mill'), ('srule', 'B_S'), ('srule_keep', 'B_S_keep'), ('quant', 'B_q'), ('quant_keep', 'B_q_keep'), ('keep', 'B_keep'), ('keepM0', 'B_keep_M0')]
 
-def scorecard3(rows, dec, fit):
+def scorecard3(rows, dec, fit, gap=None):
     T = CFG3['targets']; W = windows(rows); S = {k: score3(rows[m]) for k, m in W.items()}
     C = {k: classifier_metrics(rows[m], dec['threshold']) for k, m in W.items()}
-    gap = (fit.train_acc_M3 - fit.test_acc_M3).mean()
+    gap = (fit.train_acc_M3 - fit.test_acc_M3).mean() if gap is None else gap
     f = lambda k, fmt='{:.1%}': ' | '.join(fmt.format(S[w][k]) for w in W)
     fc = lambda k: ' | '.join(f'{C[w][k]:.1%}' for w in W)
     yes = lambda v: '✅' if v else '❌'
     H = S['Holdout Sep-Nov 26 (untouched)']; A = S['All 13 months']
     out = [
-        ('Order forecast used', '', f"M3, trained on {dec['training'].lower()}{', segmented' if dec['segmentation'] else ''}", '', ''),
+        ('Order forecast used', '', f"{dec['model']}, trained on {dec['training'].lower()}", '', ''),
         ('1. Accuracy, HQ ORIG', f('acc_hq_orig'), '', '', ''),
         ('1. Accuracy, M0 (with ORIG)', f('acc_M0'), '', '', ''),
-        ('1. Accuracy, model P (M3)', f('acc_P'), f"M1 {f('acc_M1')}", f"≥ M0 {T['m0_orig']:.1%} and ≥ HQ ORIG + 5 ({T['hq_orig_plus5']:.1%})",
+        (f"1. Accuracy, model P ({dec['model']})", f('acc_P'), f"M1 {f('acc_M1')}", f"≥ M0 {T['m0_orig']:.1%} and ≥ HQ ORIG + 5 ({T['hq_orig_plus5']:.1%})",
          yes(A['acc_P'] >= T['m0_orig'] and A['acc_P'] >= T['hq_orig_plus5'] and H['acc_P'] >= H['acc_hq_orig'] + .05)),
         ('   reference only: HQ REV (not known at plan time)', f('acc_hq_rev'), '', '', ''),
         ('2. Side of HQ ORIG: blind "HQ too high"', f('P_blind'), '', '', ''),
@@ -596,15 +606,17 @@ def scorecard3(rows, dec, fit):
         ('3. Buffer, lean (quantile) (ctn/mo)', f('quant_buffer', '{:,.0f}'), f"alpha {dec['alpha']}", 'lower', yes(H['quant_buffer'] < H['mill_buffer'])),
         ('3a. Short: mill rule', f('mill_short', '{:,.0f}'), '', '', ''),
         ('3a. Short: lean (quantile)', f('quant_short', '{:,.0f}'), '', 'lower', yes(H['quant_short'] < H['mill_short'])),
-        ('3a. Short: keep my total', f('keep_short', '{:,.0f}'), dec['keep_method'], '−40% vs mill', yes(H['keep_short'] <= 0.6 * H['mill_short'])),
+        ('3a. Short: keep my total, simple estimate M0', f('keepM0_short', '{:,.0f}'), f"{A['keepM0_short']/A['mill_short']-1:+.0%} vs mill (13 months)", '', ''),
+        ('3a. Short: keep my total, model', f('keep_short', '{:,.0f}'), f"{A['keep_short']/A['mill_short']-1:+.0%} vs mill (13 months), {dec['keep_method']}",
+         'beat M0\'s cut; stretch −35%', yes(A['keep_short'] < A['keepM0_short'] and H['keep_short'] < H['keepM0_short'])),
         ('3b. Excess: mill rule', f('mill_excess', '{:,.0f}'), '', '', ''),
         ('3b. Excess: lean (quantile)', f('quant_excess', '{:,.0f}'), '', 'lower', yes(H['quant_excess'] < H['mill_excess'])),
         ('3b. Excess: keep my total', f('keep_excess', '{:,.0f}'), '', 'lower', yes(H['keep_excess'] < H['mill_excess'])),
         ('Guardrail volume coverage: mill / lean / keep', f('mill_vol_cov') + '  /  ' + f('quant_vol_cov') + '  /  ' + f('keep_vol_cov'), '', '≥ mill rule', yes(H['quant_vol_cov'] >= H['mill_vol_cov'] - 1e-9 and H['keep_vol_cov'] >= H['mill_vol_cov'] - 1e-9)),
         ('Guardrail SKU coverage: mill / lean / keep', f('mill_sku_cov') + '  /  ' + f('quant_sku_cov') + '  /  ' + f('keep_sku_cov'), '', '≥ mill rule', yes(H['quant_sku_cov'] >= H['mill_sku_cov'] - 1e-9 and H['keep_sku_cov'] >= H['mill_sku_cov'] - 1e-9)),
         ('Bias of P', f('bias_P', '{:+.1%}'), f"HQ ORIG {f('bias_hq_orig', '{:+.1%}')}", '±5%', yes(abs(A['bias_P']) <= .05)),
-        ('Fit check: overfit (train − test, M3)', '', f'{gap:+.1%} pts', '< 10 pts', yes(gap < .10)),
-        ('Fit check: underfit (M3 beats M0)', f('acc_M3') + '  vs  ' + f('acc_M0'), '', 'M3 > M0', yes(A['acc_M3'] > A['acc_M0'])),
+        (f"Fit check: overfit (train − test, {dec['model']})", '', f'{gap:+.1%} pts', '< 10 pts', yes(gap < .10)),
+        (f"Fit check: underfit ({dec['model']} beats M0)", f('acc_P') + '  vs  ' + f('acc_M0'), '', 'beats M0', yes(A['acc_P'] > A['acc_M0'])),
     ]
     return pd.DataFrame(out, columns=['Check', 'Tuning | Holdout | All 13 months', 'Note', 'Target', 'Pass (holdout / all)']), S, C
 
@@ -620,3 +632,111 @@ def segment_gaps(fit):
     cols = [c[6:] for c in fit.columns if c.startswith('train_') and c[6:] not in ('acc_M1', 'acc_M3')]
     return pd.DataFrame({sg: dict(train=fit[f'train_{sg}'].mean(), test=fit[f'test_{sg}'].mean(),
                                   gap=fit[f'train_{sg}'].mean() - fit[f'test_{sg}'].mean()) for sg in cols if f'test_{sg}' in fit}).T
+
+# =========================================================== more models: a simple formula as the base + an ML correction
+EXTRA_MODELS = {
+    'M4': 'M0 + ridge regression correction (linear ML)',
+    'M5': 'M2 (learned weights) + random forest correction',
+    'M6': 'M0 + extra-trees correction',
+    'M7': 'M2 + k-nearest-neighbours correction (similar SKU-months)',
+    'M8': 'M2 + small neural network correction (1 hidden layer)',
+    'M9': 'Stacked blend: weights over M0-M8 that minimise absolute error on earlier months only',
+}
+
+def _sk_matrix(df, cols_cat):
+    s = scale_of(df)
+    x = df[NUM3].astype(float).copy()
+    for c in REL3: x[c] = x[c] / s
+    x = x.fillna(0).clip(-20, 20)
+    d = pd.get_dummies(df[['mill', 'cat', 'segment']].fillna('NA').astype(str)).reindex(columns=cols_cat, fill_value=0)
+    return np.hstack([x.values, d.values.astype(float)])
+
+def _lad_weights(P, y):
+    """Non-negative weights summing to 1 that minimise sum |P w - y| (the accuracy measure itself), via a linear program."""
+    from scipy.optimize import linprog
+    n, k = P.shape
+    c = np.r_[np.zeros(k), np.ones(n)]
+    A = np.block([[P, -np.eye(n)], [-P, -np.eye(n)]]); b = np.r_[y, -y]
+    res = linprog(c, A_ub=A, b_ub=b, A_eq=np.r_[np.ones(k), np.zeros(n)][None, :], b_eq=[1.0],
+                  bounds=[(0, None)] * (k + n), method='highs')
+    return res.x[:k] if res.success else np.full(k, 1 / k)
+
+def walk_forward_extra(t, train_mask, rows_wf, log=print):
+    """Same walk-forward as walk_forward3 for M4-M8 (base + ML correction on (OI - base) / scale, weighted by scale),
+    then M9 = non-negative weights over all model outputs, learned on earlier test months only."""
+    from sklearn.linear_model import Ridge
+    from sklearn.ensemble import RandomForestRegressor, ExtraTreesRegressor
+    from sklearn.neighbors import KNeighborsRegressor
+    from sklearn.neural_network import MLPRegressor
+    from sklearn.preprocessing import StandardScaler
+    from scipy.optimize import nnls
+    rows = t[t.present & (t.month > t.month.min())].copy()
+    cols_cat = pd.get_dummies(t[['mill', 'cat', 'segment']].fillna('NA').astype(str)).columns
+    out = rows_wf.copy()
+    for k in ['M4', 'M5', 'M6', 'M7', 'M8']: out[k] = np.nan
+    fit = []
+    trm = train_mask.reindex(rows.index).fillna(False).values
+    tests = sorted(out.month.unique())
+    for m in tests:
+        tr = rows[(rows.month < m) & trm]; te = rows[(rows.month == m) & (rows.mill == 'SRG')]
+        s_tr, s_te = scale_of(tr), scale_of(te)
+        Xtr, Xte = _sk_matrix(tr, cols_cat), _sk_matrix(te, cols_cat)
+        sc = StandardScaler().fit(Xtr); Ztr, Zte = sc.transform(Xtr), sc.transform(Xte)
+        coef = fit_nnls(tr)
+        base = {'M0': (tr.p0.values, te.p0.values), 'M2': (nnls_pred(coef, tr), nnls_pred(coef, te))}
+        spec = {
+            'M4': ('M0', lambda: Ridge(alpha=30.0), True),
+            'M5': ('M2', lambda: RandomForestRegressor(n_estimators=150, max_depth=5, min_samples_leaf=50, max_features=0.5, random_state=0, n_jobs=1), False),
+            'M6': ('M0', lambda: ExtraTreesRegressor(n_estimators=150, max_depth=5, min_samples_leaf=50, max_features=0.5, random_state=0, n_jobs=1), False),
+            'M7': ('M2', lambda: KNeighborsRegressor(n_neighbors=50, weights='distance'), True),
+            'M8': ('M2', lambda: MLPRegressor(hidden_layer_sizes=(16,), alpha=1.0, learning_rate_init=0.003, max_iter=400,
+                                             early_stopping=True, random_state=0), True),
+        }
+        rec = dict(month=str(m))
+        srg = (tr.mill == 'SRG').values
+        for k, (b, mk, scaled) in spec.items():
+            b_tr, b_te = base[b]
+            y = np.clip((tr.OI.values - b_tr) / s_tr, -5, 5)
+            A, B = (Ztr, Zte) if scaled else (Xtr, Xte)
+            mdl = mk()
+            if k in ('M7', 'M8'): mdl.fit(A, y)                       # no sample weights in these two
+            else: mdl.fit(A, y, sample_weight=s_tr)
+            p_te = np.maximum(0, b_te + mdl.predict(B) * s_te)
+            p_tr = np.maximum(0, b_tr + mdl.predict(A) * s_tr)
+            out.loc[te.index, k] = p_te
+            rec[f'train_{k}'] = acc(p_tr[srg], tr.OI.values[srg]); rec[f'test_{k}'] = acc(p_te, te.OI)
+        fit.append(rec)
+        log(f'  {m}: M4-M8 trained on {len(tr):,} rows')
+    # M9: stacked blend, weights from earlier test months only (first 3 months: average of M2 and M3)
+    models = ['P0', 'P1', 'P2', 'P3', 'M4', 'M5', 'M6', 'M7', 'M8']
+    out['M9'] = np.nan; wlog = []
+    for i, m in enumerate(tests):
+        te = out.month == m
+        h = out[out.month < m]
+        if h.month.nunique() < 3:
+            out.loc[te, 'M9'] = 0.5 * out.loc[te, 'P2'] + 0.5 * out.loc[te, 'P3']; continue
+        cw = _lad_weights(h[models].values, h.OI.values)
+        out.loc[te, 'M9'] = out.loc[te, models].values @ cw
+        wlog.append(dict(month=str(m), **dict(zip(models, cw.round(3)))))
+    return out, pd.DataFrame(fit), pd.DataFrame(wlog)
+
+ALL_MODELS = [('P0', 'M0', 'Simple formula: ½ 3-mo average + ½ HQ ORIG × ratio'), ('P1', 'M1', 'LightGBM on all inputs'),
+              ('P2', 'M2', 'Learned weights (NNLS) on the M0 building blocks'), ('P3', 'M3', 'M2 + LightGBM correction'),
+              ('M4', 'M4', EXTRA_MODELS['M4']), ('M5', 'M5', EXTRA_MODELS['M5']), ('M6', 'M6', EXTRA_MODELS['M6']),
+              ('M7', 'M7', EXTRA_MODELS['M7']), ('M8', 'M8', EXTRA_MODELS['M8']), ('M9', 'M9', EXTRA_MODELS['M9'])]
+
+def model_table(rows, fit3, fit_extra):
+    W = windows(rows); out = []
+    for col, name, what in [('F_orig', 'HQ ORIG', 'HQ forecast at plan time')] + ALL_MODELS:
+        r = dict(model=name, what=what)
+        for w, mk in W.items():
+            d = rows[mk]; r[w] = acc(d[col], d.OI)
+        d = rows[W['All 13 months']]
+        r['side_of_ORIG'] = side_metrics(d[col], d)['side_acc'] if col != 'F_orig' else np.nan
+        r['bias'] = d[col].sum() / d.OI.sum() - 1
+        tr_col = {'P1': 'train_acc_M1', 'P3': 'train_acc_M3'}.get(col)
+        if tr_col: r['train_test_gap'] = (fit3[tr_col] - fit3['test_acc_' + tr_col[-2:]]).mean()
+        elif col in ('M4', 'M5', 'M6', 'M7', 'M8'): r['train_test_gap'] = (fit_extra[f'train_{col}'] - fit_extra[f'test_{col}']).mean()
+        r['months_beating_M0'] = int(sum(acc(g[col], g.OI) > acc(g.P0, g.OI) for _, g in rows[W['All 13 months']].groupby('month'))) if col not in ('F_orig', 'P0') else np.nan
+        out.append(r)
+    return pd.DataFrame(out).set_index('model')

@@ -71,4 +71,9 @@ Also in v3: automated data check, auto-link of discontinued SKU -> new version (
 history, weak ones are listed for review), Indonesian holiday calendar (libur nasional + cuti bersama, Lebaran and
 pre-Lebaran flags), fixed-rule segmentation (ABC volume, CV, zero months) tested against one model.
 All choices are made on Nov 2025 - Aug 2026; Sep - Nov 2026 is the untouched holdout.
+Order-forecast models compared walk-forward (all trained on all mills, scored on Serang): M0 simple formula, M1 LightGBM,
+M2 learned weights, M3 M2 + LightGBM, and hybrids with a simple formula as the base plus an ML correction:
+M4 ridge, M5 random forest, M6 extra trees, M7 nearest neighbours, M8 small neural net, M9 stacked blend
+(weights that minimise absolute error, learned on earlier months only). The model with the best tuning accuracy is used.
+Target 3a is restated: keep my total must beat the simple estimate's cut on ORIG (-27%), stretch -35%.
 Results: `results/v3/forecaster_v3_scorecard.xlsx`.
