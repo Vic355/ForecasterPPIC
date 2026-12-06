@@ -740,3 +740,136 @@ def model_table(rows, fit3, fit_extra):
         r['months_beating_M0'] = int(sum(acc(g[col], g.OI) > acc(g.P0, g.OI) for _, g in rows[W['All 13 months']].groupby('month'))) if col not in ('F_orig', 'P0') else np.nan
         out.append(r)
     return pd.DataFrame(out).set_index('model')
+
+# =========================================================== buffer models: other classifiers ("who") and sizers ("how much")
+def walk_forward_buffer(t, train_mask, rows, log=print):
+    """Walk-forward, all mills in training, Serang scored. Adds:
+    prob_lr (logistic regression), prob_rf (random forest), prob_avg (average of LightGBM, LR, RF) for 'OI > HQ ORIG',
+    and quantile random forest levels qrf80 / qrf90 / qrf95 of order in. Also train vs test AUC per classifier."""
+    from sklearn.linear_model import LogisticRegression
+    from sklearn.ensemble import RandomForestClassifier
+    from sklearn.preprocessing import StandardScaler
+    from sklearn.metrics import roc_auc_score
+    from quantile_forest import RandomForestQuantileRegressor
+    base_rows = t[t.present & (t.month > t.month.min())].copy()
+    cols_cat = pd.get_dummies(t[['mill', 'cat', 'segment']].fillna('NA').astype(str)).columns
+    out = rows.copy()
+    for c in ['prob_lr', 'prob_rf', 'qrf80', 'qrf90', 'qrf95']: out[c] = np.nan
+    trm = train_mask.reindex(base_rows.index).fillna(False).values
+    fit = []
+    for m in sorted(out.month.unique()):
+        tr = base_rows[(base_rows.month < m) & trm]; te = base_rows[(base_rows.month == m) & (base_rows.mill == 'SRG')]
+        te = te.loc[te.index.intersection(out.index)]
+        coef = fit_nnls(tr)
+        add = lambda d: np.c_[_sk_matrix(d, cols_cat), nnls_pred(coef, d) / scale_of(d)]
+        trc = tr[tr.F_orig > 0]; y = (trc.OI > trc.F_orig).astype(int).values
+        Xc, Xte = add(trc), add(te)
+        sc = StandardScaler().fit(Xc)
+        lr = LogisticRegression(C=0.1, max_iter=2000).fit(sc.transform(Xc), y)
+        rf = RandomForestClassifier(n_estimators=200, max_depth=6, min_samples_leaf=50, max_features=0.5, random_state=0, n_jobs=2).fit(Xc, y)
+        out.loc[te.index, 'prob_lr'] = lr.predict_proba(sc.transform(Xte))[:, 1]
+        out.loc[te.index, 'prob_rf'] = rf.predict_proba(Xte)[:, 1]
+        s_tr, s_te = scale_of(tr), scale_of(te)
+        qrf = RandomForestQuantileRegressor(n_estimators=200, max_depth=8, min_samples_leaf=30, max_features=0.5, random_state=0, n_jobs=2)
+        qrf.fit(add(tr), tr.OI.values / s_tr)
+        q = qrf.predict(add(te), quantiles=[0.8, 0.9, 0.95])
+        for j, a in enumerate([80, 90, 95]): out.loc[te.index, f'qrf{a}'] = np.maximum(0, q[:, j] * s_te)
+        srg = (trc.mill == 'SRG').values; yt = (te.OI > te.F_orig).values; tm = (te.F_orig > 0).values
+        rec = dict(month=str(m))
+        for nm, p_tr, p_te in [('lr', lr.predict_proba(sc.transform(Xc))[:, 1], out.loc[te.index, 'prob_lr'].values),
+                               ('rf', rf.predict_proba(Xc)[:, 1], out.loc[te.index, 'prob_rf'].values)]:
+            rec[f'train_auc_{nm}'] = roc_auc_score(y[srg], p_tr[srg]); rec[f'test_auc_{nm}'] = roc_auc_score(yt[tm], p_te[tm])
+        rec['test_auc_lgb'] = roc_auc_score(yt[tm], out.loc[te.index, 'prob_up'].values[tm])
+        qt = qrf.predict(add(tr[tr.mill == 'SRG']), quantiles=[0.9])
+        rec['qrf90_cover_train'] = (tr[tr.mill == 'SRG'].OI.values / scale_of(tr[tr.mill == 'SRG']) <= qt).mean()
+        rec['qrf90_cover_test'] = (te.OI.values <= out.loc[te.index, 'qrf90'].values).mean()
+        fit.append(rec); log(f'  {m}: buffer models trained')
+    out['prob_avg'] = out[['prob_up', 'prob_lr', 'prob_rf']].mean(axis=1)
+    return out, pd.DataFrame(fit)
+
+def keep_total_ranked(rows, prob_col, hi_col, mid_col):
+    """Keep my total, shared out by expected shortfall: score = P(OI > ORIG) x max(0, mid level - ORIG).
+    In each machine group, SKUs are filled in score order with B = max(0, high level - ORIG) (min 100, cap 50% ORIG,
+    0 for phase-out) until the group's mill total is spent; any budget left is spread pro rata up to the cap."""
+    out = pd.Series(0.0, index=rows.index)
+    for (m, g), d in rows.groupby(['month', 'machine']):
+        target = d.B_mill.sum()
+        if target <= 0: continue
+        F = d.F_orig.values; cap = np.where(d.phase_out.values, 0, CFG['b_cap_share'] * F)
+        want = np.minimum(np.maximum(0, d[hi_col].values - F), cap)
+        want = np.where((want > 0) & (want < CFG['b_min']), np.minimum(CFG['b_min'], cap), want)
+        score = d[prob_col].fillna(0).values * np.maximum(0, d[mid_col].values - F)
+        order = np.argsort(-score); B = np.zeros(len(d)); left = target
+        for i in order:
+            if left <= 0 or score[i] <= 0: break
+            B[i] = min(want[i], left); left -= B[i]
+        if left > 0:                                   # spread the rest pro rata to score, up to the cap
+            room = cap - B; w = np.where(room > 0, score + 1e-9 * (F > 0), 0)
+            for _ in range(5):
+                if left <= 1 or w.sum() <= 0: break
+                add = np.minimum(room, left * w / w.sum()); B += add; left -= add.sum(); room = cap - B; w = np.where(room > 1e-6, w, 0)
+        out[d.index] = B
+    return out
+
+def buffer_model_table(rows, fitb):
+    """Every buffer option at the same total (keep my total), plus the two benchmarks, on tuning / untouched / all."""
+    opts = {'Mill rule on ORIG (baseline)': 'B_mill', 'Safety margin S, keep my total (to beat)': 'B_keep_S9'}
+    for pc, pn in [('prob_up', 'LightGBM'), ('prob_lr', 'logistic regression'), ('prob_rf', 'random forest'), ('prob_avg', 'average of the three')]:
+        for (hi, mid), sn in [(('Q95', 'Q90'), 'LightGBM quantiles'), (('qrf95', 'qrf90'), 'quantile random forest')]:
+            col = f'B_rank_{pc}_{hi}'
+            rows[col] = keep_total_ranked(rows, pc, hi, mid)
+            opts[f'Ranked: {pn} classifier + {sn}'] = col
+    W = windows(rows); out = []
+    for name, col in opts.items():
+        r = dict(option=name)
+        for w, mk in W.items():
+            s = buffer_stats3(rows.loc[mk, col], rows[mk]); tag = w.split(' ')[0]
+            r[f'{tag} buffer'], r[f'{tag} short'], r[f'{tag} excess'] = s['buffer'], s['short'], s['excess']
+            r[f'{tag} vol_cov'], r[f'{tag} sku_cov'] = s['vol_cov'], s['sku_cov']
+        out.append(r)
+    return pd.DataFrame(out).set_index('option'), opts
+
+def classifier_table(rows, fitb, thr_rows=None):
+    """Precision / catch at the cut-off that gives >= 60% precision on tuning, plus AUC and train-test gap."""
+    out = []
+    tune = in_window(rows, 'tune_start', 'tune_end'); hold = in_window(rows, 'hold_start', 'hold_end')
+    for pc, pn, k in [('prob_up', 'LightGBM', 'lgb'), ('prob_lr', 'Logistic regression', 'lr'), ('prob_rf', 'Random forest', 'rf'), ('prob_avg', 'Average of the three', None)]:
+        r = rows.copy(); r['prob_up_tmp'] = r[pc]
+        d = r[tune & (r.F_orig > 0)]; y = (d.OI > d.F_orig).values; thr = 0.5
+        for c in np.arange(0.2, 0.81, 0.01):
+            call = d[pc].values >= c
+            if call.sum() >= 30 and y[call].mean() >= CFG3['min_precision']: thr = c; break
+        rec = dict(classifier=pn, cutoff=round(thr, 2))
+        for w, mk in [('tuning', tune), ('untouched', hold)]:
+            e = r[mk & (r.F_orig > 0)]; ye = (e.OI > e.F_orig).values; ce = e[pc].values >= thr
+            rec[f'{w} precision'] = ye[ce].mean() if ce.any() else np.nan; rec[f'{w} catch'] = ce[ye].mean()
+        if k in ('lr', 'rf'):
+            rec['train AUC'] = fitb[f'train_auc_{k}'].mean(); rec['test AUC'] = fitb[f'test_auc_{k}'].mean()
+        elif k == 'lgb':
+            rec['test AUC'] = fitb['test_auc_lgb'].mean()
+        out.append(rec)
+    return pd.DataFrame(out).set_index('classifier')
+
+def keep_total_margin_by_prob(rows, prob_col, pcol='M9'):
+    """Safety margin S plus one extra margin per machine group, but the extra margin goes to each SKU in proportion to
+    its classifier probability (w = prob / group average): B = max(0, P x (1 + S + lambda x w) - ORIG)."""
+    r = rows.copy(); r['F'] = r.F_orig; r['P0'] = r[pcol]; r['P1'] = r[pcol]
+    r = choose_and_buffer(r)[0]
+    out = pd.Series(0.0, index=rows.index)
+    for (m, g), d in r.groupby(['month', 'machine']):
+        target = d.B_mill.sum()
+        if d.fallback.all() or target <= 0: out[d.index] = d.B_mill; continue
+        live = ~(d.phase_out | d.fallback)
+        P, S, F = d.P.values, d.S.values, d.F.values
+        pr = rows.loc[d.index, prob_col].fillna(0).values; w = pr / pr.mean() if pr.mean() > 0 else np.ones(len(d))
+        def b(lam):
+            raw = np.maximum(0, P * np.maximum(0, 1 + S + lam * w) - F)
+            raw = np.where(raw > 0, np.maximum(raw, CFG['b_min']), 0)
+            return np.where(live, raw, 0)
+        fixed = d.B_mill.where(d.fallback, 0).sum(); lo, hi = -5.0, 20.0
+        for _ in range(60):
+            mid = (lo + hi) / 2
+            if b(mid).sum() + fixed < target: lo = mid
+            else: hi = mid
+        out[d.index] = np.where(d.fallback, d.B_mill, b(hi))
+    return out
