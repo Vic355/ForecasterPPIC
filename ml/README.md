@@ -55,3 +55,20 @@ accuracy = 1 - sum|P - OI| / sum OI · bias = sum P / sum OI - 1 ·
 direction = share of SKU-months with sign(P - OI last month) = sign(OI - OI last month) ·
 add_precision = of SKUs where P > F, share where OI > F (`_10pct`: P > 1.1 F) ·
 buf_* = buffer per month, coverage, buffer used % and plan accuracy at equal volume coverage.
+
+## v3 (`forecaster_v3.py`, `Serang_forecaster_v3.ipynb`)
+
+Three models, all walk-forward, buffer built on **HQ ORIG** (REV is issued at month end, after the buffer is set):
+
+1. **Order forecast M3**: learned non-negative weights (NNLS) on 3-month average, HQ ORIG x ratio, last month's OI and
+   HQ ORIG, plus a small LightGBM correction on top. Trained on all mills (mill is an input), scored on Serang only.
+2. **Classifier**: probability that Order In beats HQ ORIG; cut-off is the lowest one with >= 60% precision on the tuning months.
+3. **Buffer size estimator**: LightGBM quantile models (P50 to P95) of Order In. Lean buffer B = max(0, Q95 - ORIG),
+   min 100, cap 50% of ORIG, 0 for phase-out; intermittent / tiny SKUs keep the mill rule. "Keep my total" uses the v2
+   S rule with one extra margin per machine group (it beat the quantile walk on the tuning months).
+
+Also in v3: automated data check, auto-link of discontinued SKU -> new version (strong links feed the new SKU's
+history, weak ones are listed for review), Indonesian holiday calendar (libur nasional + cuti bersama, Lebaran and
+pre-Lebaran flags), fixed-rule segmentation (ABC volume, CV, zero months) tested against one model.
+All choices are made on Nov 2025 - Aug 2026; Sep - Nov 2026 is the untouched holdout.
+Results: `results/v3/forecaster_v3_scorecard.xlsx`.
