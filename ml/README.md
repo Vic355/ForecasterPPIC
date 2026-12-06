@@ -1,5 +1,14 @@
 # Forecaster backtest (Serang, SRG CT)
 
+**v2 (current): `Serang_forecaster_v2.ipynb` + `forecaster.py`.** Follows the 17-point spec: M0 with a shrunk
+OI/F_orig ratio (clip 0.3-3), M1 = one pooled LightGBM, fit checks, model choice with category fallback,
+safety margin S per SKU, suggested buffer, Add / Lower / Keep signal vs the Saran buffer, keep my total per
+machine group, guardrails, correlation test and scorecards per month and category. Inputs: the baseline workbook
+(required), the 16 closing .xls files, Target Produksi .xlsx (machine groups) and `data/sku_class_hq.csv`.
+The notebook in the repo is saved with its outputs; `results/v2/forecaster_scorecard.xlsx` is the same run.
+
+The v1 files below (`backtest.py`, `Serang_forecaster_backtest.ipynb`) are kept for reference.
+
 Walk-forward test of the Demand Estimate (P) against the HQ forecast, Nov '25 to Nov '26.
 
 ## Run
