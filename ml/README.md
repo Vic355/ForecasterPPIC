@@ -77,3 +77,15 @@ M4 ridge, M5 random forest, M6 extra trees, M7 nearest neighbours, M8 small neur
 (weights that minimise absolute error, learned on earlier months only). The model with the best tuning accuracy is used.
 Target 3a is restated: keep my total must beat the simple estimate's cut on ORIG (-27%), stretch -35%.
 Results: `results/v3/forecaster_v3_scorecard.xlsx`.
+
+### v3.1 changes
+- **Trading-style inputs** (built from closed months only): fast and slow EMA of past Order In (alpha 0.5 / 0.2) and
+  MACD = fast - slow; relative strength = SKU's share of its category last month vs its 6-month average share; category
+  momentum = category's 3-month average over its 6-month average. All five go into every ML model; the fast EMA is
+  one more candidate in the learned weights (M2). Mean reversion and past HQ REV were tested and left out.
+- **Smaller buffer total per machine group** (`lean_total_buffers`, `guardrail_steps`, `lean_table`): lean total
+  L = sum of max(0, P95 - ORIG) per group (min 100, cap 50% ORIG, 0 phase-out); total used T = max(L, (1 - 0.1k) x mill
+  total) at phase-in step k; inside T the buffer is the safety margin S plus one extra margin per group on M9's forecast.
+  Guardrail: one step a month, back one step if the group's 3-month SKU coverage falls below the mill rule's.
+- Fix: `keep_total_margin_by_prob` now sets P to the forecast it is given (M9) before computing S.
+Results: `results/v3/forecaster_v3.1_scorecard.xlsx` (v3.0 results kept in `forecaster_v3_scorecard.xlsx`).

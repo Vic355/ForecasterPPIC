@@ -296,15 +296,37 @@ def add_features3(t, hol):
     t['abc'] = np.where(cum <= a, 'A', np.where(cum <= b, 'B', 'C'))
     t['segment'] = np.where((t.zeros6 >= CFG3['zero_months_intermittent']) | (t.n_hist < 3) | (t.abc == 'C'), 'intermittent / tiny',
                             np.where(t.cv6 > CFG3['cv_jumpy'], 'jumpy', 'steady'))
-    return t.drop(columns=['_v']).sort_values(['key', 'month']).reset_index(drop=True)
+    t = t.drop(columns=['_v']).sort_values(['key', 'month']).reset_index(drop=True)
+    return add_trading_features(t)
+
+def add_trading_features(t):
+    """v3.1, from the trading-style test: EMA / MACD of past Order In and relative strength vs the SKU's category.
+    All built from months that have closed (shift 1)."""
+    g = t.groupby('key'); prev = g.OI_hist.shift(1)
+    t['ema_s'] = prev.groupby(t.key).transform(lambda s: s.ewm(alpha=0.5, ignore_na=True).mean())   # fast
+    t['ema_l'] = prev.groupby(t.key).transform(lambda s: s.ewm(alpha=0.2, ignore_na=True).mean())   # slow
+    t['macd'] = t.ema_s - t.ema_l
+    ct = t.groupby(['mill', 'cat', 'month']).OI_hist.transform('sum')
+    t['share'] = t.OI_hist / ct.replace(0, np.nan)
+    sh = t.groupby('key').share.shift(1)
+    t['rs'] = (sh / sh.groupby(t.key).transform(lambda s: s.rolling(6, min_periods=2).mean()) - 1).clip(-3, 3)
+    cm = t.groupby(['mill', 'cat', 'month']).OI_hist.sum().reset_index().sort_values('month')
+    cm['l1'] = cm.groupby(['mill', 'cat']).OI_hist.shift(1)
+    cm['cat_mom'] = (cm.groupby(['mill', 'cat']).l1.transform(lambda s: s.rolling(3, 1).mean()) /
+                     cm.groupby(['mill', 'cat']).l1.transform(lambda s: s.rolling(6, 1).mean()) - 1).clip(-3, 3)
+    t = t.drop(columns=['share']).merge(cm[['mill', 'cat', 'month', 'cat_mom']], on=['mill', 'cat', 'month'], how='left')
+    return t.sort_values(['key', 'month']).reset_index(drop=True)
+
+TRADING = ['ema_s', 'ema_l', 'macd', 'rs', 'cat_mom']
 
 NUM3 = ['oi_l1', 'oi_l2', 'oi_l3', 'ma3', 'oi_l6', 'F_orig', 'p0', 'hq_adj', 'ratio', 'trend', 'vol3',
         'w_late_l1', 'w_first_l1', 'free_l1', 'soh_l1', 'cover_l1', 'doi_target', 'n_hist', 'promo',
         'moy', 'status_out', 'status_new', 'has_orig', 'hq_err_l1', 'hq_above_share6', 'cv6', 'zeros6',
         'hol_days', 'hol_workdays', 'hol_next', 'lebaran', 'pre_lebaran']
 REL3 = ['oi_l1', 'oi_l2', 'oi_l3', 'ma3', 'oi_l6', 'F_orig', 'p0', 'hq_adj', 'trend', 'vol3', 'free_l1', 'soh_l1', 'hq_err_l1']
+NUM3 += TRADING; REL3 += ['ema_s', 'ema_l', 'macd']          # v3.1
 CAT3 = ['cat', 'brand', 'hq_class', 'mill', 'segment']
-NNLS_COLS = ['ma3', 'hq_adj', 'oi_l1', 'F_orig']
+NNLS_COLS = ['ma3', 'hq_adj', 'oi_l1', 'F_orig', 'ema_s']   # v3.1: + fast EMA
 
 def X3(df, cats, extra=None):
     x = df[NUM3].copy(); s = scale_of(df)
@@ -853,7 +875,7 @@ def classifier_table(rows, fitb, thr_rows=None):
 def keep_total_margin_by_prob(rows, prob_col, pcol='M9'):
     """Safety margin S plus one extra margin per machine group, but the extra margin goes to each SKU in proportion to
     its classifier probability (w = prob / group average): B = max(0, P x (1 + S + lambda x w) - ORIG)."""
-    r = rows.copy(); r['F'] = r.F_orig; r['P0'] = r[pcol]; r['P1'] = r[pcol]
+    r = rows.copy(); r['F'] = r.F_orig; r['P'] = r[pcol]; r['P0'] = r[pcol]; r['P1'] = r[pcol]
     r = choose_and_buffer(r)[0]
     out = pd.Series(0.0, index=rows.index)
     for (m, g), d in r.groupby(['month', 'machine']):
@@ -873,3 +895,85 @@ def keep_total_margin_by_prob(rows, prob_col, pcol='M9'):
             else: hi = mid
         out[d.index] = np.where(d.fallback, d.B_mill, b(hi))
     return out
+
+# =========================================================== v3.1: smaller buffer total per machine group
+def keep_total_to_target(rows, target):
+    """Safety margin S plus one extra margin per machine group (as keep_total_by_margin), but the group total is
+    `target` (a per-row Series; the group's target is its sum) instead of the mill total."""
+    out = pd.Series(0.0, index=rows.index)
+    for (m, g), d in rows.groupby(['month', 'machine']):
+        tgt = target[d.index].sum()
+        live = ~(d.phase_out | d.fallback)
+        if d.fallback.all() or tgt <= 0:
+            out[d.index] = np.where(d.fallback, d.B_mill, 0) if tgt <= 0 else d.B_mill; continue
+        P, S, F = d.P.values, d.S.values, d.F.values
+        def b(lam):
+            raw = np.maximum(0, P * np.maximum(0, 1 + S + lam) - F)
+            raw = np.where(raw > 0, np.maximum(raw, CFG['b_min']), 0)
+            return np.where(live, raw, 0)
+        fixed = d.B_mill.where(d.fallback, 0).sum()
+        lo, hi = -5.0, 20.0
+        for _ in range(60):
+            mid = (lo + hi) / 2
+            if b(mid).sum() + fixed < tgt: lo = mid
+            else: hi = mid
+        out[d.index] = np.where(d.fallback, d.B_mill, b(hi))
+    return out
+
+LEAN_STEPS = [1.0, 0.9, 0.8, 0.7, 0.6]     # k = 0 (mill total), 1, 2, ... then floored at the lean total
+
+def lean_total_buffers(rows, pcol='M9', qcol='Q95'):
+    """Smaller total per machine group.
+    Lean total L = sum over the group's SKUs of max(0, P95 - ORIG) (min 100, cap 50% ORIG, 0 phase-out).
+    Total used T = max(L, (1 - 0.1k) x mill total) at phase-in step k; inside T the buffer is the safety margin S
+    with one extra margin per group (M9's forecast). Returns rows with B_lean (T = L) and B_step{k}."""
+    r = rows.copy(); r['F'] = r.F_orig; r['P'] = r[pcol]; r['P0'] = r[pcol]; r['P1'] = r[pcol]
+    r = choose_and_buffer(r)[0]
+    r['L_row'] = shape_buffer(np.maximum(0, r[qcol].values - r.F_orig.values), r)
+    gk = [r.month, r.machine]
+    L = r.groupby(gk).L_row.transform('sum'); Mt = r.groupby(gk).B_mill.transform('sum')
+    share = (r.B_mill / Mt.replace(0, np.nan)).fillna(0)            # spread a group target over its rows
+    out = pd.DataFrame(index=rows.index)
+    out['L_total'] = L.reindex(out.index)
+    out['B_lean'] = keep_total_to_target(r, share * L)
+    for k, f in enumerate(LEAN_STEPS):
+        T = np.maximum(L, f * Mt)
+        out[f'B_step{k}'] = keep_total_to_target(r, share * T)
+    return out
+
+def guardrail_steps(rows, B_cols=None, window=3):
+    """Phase-in with the guardrail, per machine group: start at k = 1 the first month, move one step a month,
+    step back one if the group's SKU coverage over the last `window` months falls below the mill rule's."""
+    B_cols = B_cols or [f'B_step{k}' for k in range(len(LEAN_STEPS))] + ['B_lean']
+    y, F = rows.OI.values, rows.F_orig.values
+    out = pd.Series(0.0, index=rows.index); kseen = []
+    for g, d in rows.groupby('machine'):
+        k, hist = 1, []
+        for m in sorted(d.month.unique()):
+            dm = d[d.month == m]; kk = min(k, len(B_cols) - 1)
+            B = dm[B_cols[kk]].values; out[dm.index] = B
+            pos = dm.OI.values > 0
+            cov = (dm.OI.values[pos] <= (dm.F_orig.values + B)[pos] + 1e-9).sum()
+            covm = (dm.OI.values[pos] <= (dm.F_orig.values + dm.B_mill.values)[pos] + 1e-9).sum()
+            hist.append((cov, covm, pos.sum())); h = hist[-window:]
+            ok = sum(a for a, _, _ in h) >= sum(b for _, b, _ in h)
+            kseen.append(dict(machine=g, month=str(m), step=kk))
+            k = kk + 1 if ok else max(1, kk - 1)
+    return out, pd.DataFrame(kseen)
+
+def lean_table(rows, lb, phased=None):
+    """Smaller-total table: buffer, short, excess and coverage for each total, over all months and per window."""
+    r = rows.join(lb)
+    opts = [('Mill rule as it is (baseline)', r.B_mill), ('Keep my total: mill total, re-aimed by S', r.B_step0)]
+    opts += [(f'Step {k}: max(lean, {int(f*100)}% of mill total)', r[f'B_step{k}']) for k, f in enumerate(LEAN_STEPS) if k > 0]
+    opts += [('Lean total: sum of max(0, P95 - ORIG) in the group', r.B_lean)]
+    if phased is not None: opts += [('Phased in from Nov 25, with guardrail', phased)]
+    out = []
+    for name, B in opts:
+        rec = dict(option=name)
+        for w, mk in windows(r).items():
+            s_ = buffer_stats3(B[mk], r[mk]); tag = w.split(' ')[0]
+            rec.update({f'{tag} buffer': s_['buffer'], f'{tag} short': s_['short'], f'{tag} excess': s_['excess'],
+                        f'{tag} vol_cov': s_['vol_cov'], f'{tag} sku_cov': s_['sku_cov']})
+        out.append(rec)
+    return pd.DataFrame(out).set_index('option')
