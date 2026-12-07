@@ -89,3 +89,17 @@ Results: `results/v3/forecaster_v3_scorecard.xlsx`.
   Guardrail: one step a month, back one step if the group's 3-month SKU coverage falls below the mill rule's.
 - Fix: `keep_total_margin_by_prob` now sets P to the forecast it is given (M9) before computing S.
 Results: `results/v3/forecaster_v3.1_scorecard.xlsx` (v3.0 results kept in `forecaster_v3_scorecard.xlsx`).
+
+### For reviewers: run, code map, checks
+- **Run**: `Serang_forecaster_v3.ipynb` (Colab: Run all and upload; or Jupyter with the files next to it). Inputs: baseline
+  workbook, `closings/` (16 monthly .xls, all mills), `target_pp/` (Target Produksi, Gol Mesin), optional `sku_class_hq.csv`.
+  About 5 minutes on 2-4 cores, no GPU. Output: `results/forecaster_v3_scorecard.xlsx`.
+- **Code map**: loading `read_detail`, `load_closings`, `load_machine_groups`, `load_other_mills`; checks `data_check`,
+  `successor_links`; inputs `add_features3`, `add_trading_features`; models `walk_forward3` (M0-M3, classifier, quantiles),
+  `walk_forward_extra` (M4-M9); decisions `finalize` (tuning months only); buffer `buffers`, `keep_total_by_margin`,
+  `lean_total_buffers`, `guardrail_steps`; scoring `scorecard3`, `model_table`. Settings: `CFG`, `CFG3`, `LEAN_STEPS`.
+- **Accuracy** = 1 - sum|forecast - OI| / sum OI (volume weighted).
+- **Reproducibility**: LightGBM seeds 0-2, scikit-learn `random_state=0`. Expected over 13 months: HQ ORIG 62.6%, M0 72.1%,
+  M3 73.8%, M9 74.0%; mill-rule short 71.9k ctn/mo, keep my total (M3) 46.9k.
+- **Adding a model**: add a walk-forward column (trained on earlier months only) to the rows, register it in `ALL_MODELS`
+  and in `finalize`'s names (and in the M9 blend in `walk_forward_extra` if it should join the blend).
