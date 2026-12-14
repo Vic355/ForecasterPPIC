@@ -805,6 +805,7 @@ td.aispotc, tr.aispotc > td { background: var(--paper) !important; }
 html[data-theme=dark] .rvchip { color: #1b1206; }
 .fct tr.sku.rv > td { background: var(--acc2); } .rvf { color: var(--acc); }
 .fct td.cmpc, .fct th.cmpc { background: var(--blubg) !important; } .cmpd { display: block; font-size: 11.5px; color: var(--blu); }
+.bfm9g { flex-basis: 100%; font-size: 13px; } .bfm9g summary { cursor: pointer; color: var(--mut); } .bfm9g table { margin-top: 6px; border-collapse: collapse; } .bfm9g td, .bfm9g th { padding: 3px 10px; border-bottom: 1px solid var(--line, #e3ddd0); text-align: right; } .bfm9g td:first-child, .bfm9g th:first-child { text-align: left; } .bfm9g input { width: 110px; text-align: right; } .bfm9g tr.man td { background: var(--warn-bg, #fdf3dc); }
 .bfqs { flex-basis: 100%; font-size: 13px; color: var(--mut); line-height: 1.45; } .bfqs span { white-space: normal; }
 .bwin { display: block; margin-top: 3px; border: 0; background: none; padding: 0; color: var(--acc); font-size: 12.5px; font-weight: 600; cursor: pointer; text-align: left; white-space: normal; max-width: 220px; }
 .bwin:hover { text-decoration: underline; }
@@ -1142,6 +1143,7 @@ body.pskon #ppBalTop { display: none; }
       <div class="seg" title="Model v3.1: Alokasi = total per grup mesin sama dengan aturan mill (kurang −33%, lebih −6% di uji 13 bulan). Sizing = total diturunkan bertahap (90% … 60% dari aturan mill) tetapi tidak di bawah total P95 (L)."><span>Total buffer v3.1</span><button type="button" data-bk="m9step" data-bv="1">Alokasi</button><button type="button" data-bk="m9step" data-bv="0.9">Sizing 90%</button><button type="button" data-bk="m9step" data-bv="0.8">80%</button><button type="button" data-bk="m9step" data-bv="0.7">70%</button><button type="button" data-bk="m9step" data-bv="0.6">60%</button></div>
       <span class="sub">Rencana produksi = Forecast + Buffer final − Stok bebas (strategi Model v3.1: HQ ORIG + Buffer − Stok bebas)</span>
       <div class="bfqs" id="bfQsrc"></div>
+      <details class="bfm9g" id="bfM9g" hidden><summary></summary><div></div></details>
     </section>
     <section class="panel bfguide" id="bfGuide" aria-label="Arti strategi buffer"></section>
     <section class="panel" aria-label="Buffer per famili">
@@ -2567,7 +2569,7 @@ var STRAT_PLAIN = {
   m9: ['Buffer diberikan ke SKU yang menurut M9 (plus margin aman S dari meleset M9 6 bulan terakhir) akan order di atas HQ ORIG. Total per grup mesin tetap sama dengan aturan mill, hanya dipindah ke SKU yang butuh.', 'Semua SKU reguler: di uji 13 bulan kekurangan turun 33% dan kelebihan 6% dibanding aturan mill.', 'SKU baru atau tanpa Forecast HQ M+1 tidak dapat buffer dari model ini.']
 };
 var DEFAULT_SPREAD = 0.25;
-function bufCfg() { var c = state.bufCfg || {}; return { basis: c.basis || 'hq', sl: c.sl || 95, lt: c.lt || 14, sw: c.sw || 2, qsrc: c.qsrc || 'auto', cmp: c.cmp || '', m9step: c.m9step || 1 }; }
+function bufCfg() { var c = state.bufCfg || {}; return { basis: c.basis || 'hq', sl: c.sl || 95, lt: c.lt || 14, sw: c.sw || 2, qsrc: c.qsrc || 'auto', cmp: c.cmp || '', m9step: c.m9step || 1, m9tot: c.m9tot || {} }; }
 function saveBuf() { try { localStorage.setItem('ppic_buf', JSON.stringify({ cfg: state.bufCfg || {}, strat: state.bufStrat || {}, edits: state.bufEdits || {}, review: state.bufReview || {} })); } catch (e) {} }
 function loadBuf() { try { var o = JSON.parse(localStorage.getItem('ppic_buf') || '{}') || {}; state.bufCfg = o.cfg || {}; state.bufStrat = o.strat || {}; state.bufEdits = o.edits || {}; state.bufReview = o.review || {}; } catch (e) { state.bufCfg = {}; state.bufStrat = {}; state.bufEdits = {}; state.bufReview = {}; } }
 // basis forecast for a month: HQ, ML or the average of the two that exist
@@ -2744,7 +2746,7 @@ function bufferModel(m, over, prop) {
   prop = prop || 'bf'; if (over) Object.keys(over).forEach(function (k) { cfg[k] = over[k]; });
   z0 = BUF_Z[cfg.sl] || 1.64;
   var ltF = Math.sqrt(cfg.lt / 30), mo = m.future[0], rows = [], K = m.closingMonths.length;
-  var bt = bufBacktest(m, cfg), B9 = m9Buffers(m, cfg.m9step);
+  var bt = bufBacktest(m, cfg), B9 = m9Buffers(m, cfg.m9step, cfg.m9tot);
   m.fams.forEach(function (f) {
     var sp = familySpread(f, m, cfg.basis), spS = sp.v * 1.4;
     if (prop === 'bf') f.buf = { spread: sp };
@@ -2832,6 +2834,33 @@ function bfAgg(list) {
   list.forEach(function (s) { var b = s.bf; a.fs += b.fs; a.F += b.F; a.old += b.old || 0; a.sug += b.sug; a.fin += b.fin; a.prod += b.prod; if (b.rm !== null) { a.rm += b.rm; a.rmN++; } });
   a.days = a.F > 0 ? a.fin / (a.F / 30) : null; return a;
 }
+// Buffer total per group for strategy Model v3.1: the planner types a total (e.g. Facial Softpack 2.000 ctn) and the
+// model shares it over the group's SKUs with M9 and the safety margin, the same way it shares the mill rule's total.
+function renderM9Groups(m) {
+  var el = $('bfM9g'), G = m.m9groups, cfg = bufCfg(), tot = cfg.m9tot || {};
+  if (!el) return;
+  if (!G || !G.length) { el.hidden = true; return; }
+  el.hidden = false; el.open = !!state.m9gOpen;
+  var nm = function (g) { return g.replace(/^M: /, '').replace(/^CAT: /, '') + ' <span class="sub">(' + (/^M: /.test(g) ? 'mesin' : 'kategori') + ')</span>'; };
+  var nMan = G.filter(function (g) { return g.manual; }).length;
+  el.querySelector('summary').innerHTML = '<b>Total buffer per grup (Model v3.1)</b> · ketik total sendiri, model membaginya ke SKU di grup itu' + (nMan ? ' · <b>' + nMan + ' grup manual</b>' : '');
+  el.querySelector('div').innerHTML = '<table data-tt="off"><thead><tr><th>Grup</th><th>Artikel</th><th>Aturan mill</th><th>Total ' + (cfg.m9step >= 1 ? 'Alokasi' : 'Sizing ' + Math.round(cfg.m9step * 100) + '%') + '</th><th>Total manual</th><th>Buffer terbagi</th></tr></thead><tbody>' +
+    G.map(function (g) {
+      var auto = cfg.m9step >= 1 ? g.mill : Math.max(g.L, cfg.m9step * g.mill), v = tot[g.g];
+      return '<tr' + (g.manual ? ' class="man"' : '') + '><td>' + nm(esc(g.g)) + '</td><td>' + g.n + '</td><td>' + n(Math.round(g.mill)) + '</td><td>' + n(Math.round(auto)) + '</td>' +
+        '<td><input type="number" min="0" step="100" data-m9g="' + esc(g.g) + '" value="' + (typeof v === 'number' ? v : '') + '" placeholder="otomatis" aria-label="Total buffer manual ' + esc(g.g) + '"></td>' +
+        '<td>' + n(Math.round(g.B)) + (g.manual && g.T > 0 && g.B < g.T * 0.99 ? ' <span class="sub" title="Semua SKU di grup ini sudah mendapat buffer sebanyak yang masuk akal (M9 × (1 + S + 20) − ORIG) atau tidak punya HQ ORIG">(maks. yang bisa dibagi)</span>' : '') + '</td></tr>';
+    }).join('') + '</tbody></table><p class="sub">Kosongkan untuk kembali ke total otomatis. Pembagian: B = maks(0, M9 × (1 + S + λ) − ORIG), λ dicari agar jumlah grup = total; SKU tanpa HQ ORIG M+1 atau phase-out tidak mendapat buffer. Hanya SKU dengan strategi Model v3.1 yang ikut.</p>';
+}
+document.addEventListener('toggle', function (e) { if (e.target && e.target.id === 'bfM9g') state.m9gOpen = e.target.open; }, true);
+document.addEventListener('change', function (e) {
+  var t = e.target; if (!t || !t.getAttribute || t.getAttribute('data-m9g') === null) return;
+  var g = t.getAttribute('data-m9g'), v = t.value.trim(), c = state.bufCfg = state.bufCfg || {};
+  c.m9tot = Object.assign({}, c.m9tot || {});
+  if (v === '' || !isFinite(+v) || +v < 0) delete c.m9tot[g]; else c.m9tot[g] = Math.round(+v);
+  saveBuf(); renderAll();
+  aiSpeak(v === '' ? 'Total buffer ' + g.replace(/^(M|CAT): /, '') + ' kembali otomatis.' : 'Total buffer ' + g.replace(/^(M|CAT): /, '') + ' = ' + n(Math.round(+v)) + ' karton, dibagi model ke SKU di grup itu.');
+});
 function renderBuffer(m) {
   if (!m.skus.length || !m.future.length) { $('bfCards').innerHTML = ''; $('bfTable').innerHTML = '<tbody><tr><td class="empty">Belum ada data. Unggah closing dan Forecast HQ di lembar <b>Input Data &amp; Model</b>.</td></tr></tbody>'; return; }
   var bm = bufferModel(m), cfg = bm.cfg, mo = bm.month, L = m.latest, tot = bfAgg(bm.rows);
@@ -2962,6 +2991,7 @@ function renderBuffer(m) {
   renderBfGuide(bm, cnt, wT);
   // where P50/P90 come from (answers "dari model mana?")
   var qc = {}; bm.rows.forEach(function (s) { var k = s.bf.q ? (/^error historis/.test(s.bf.q.src) ? 'err' : s.bf.q.src === 'Chronos' ? 'chronos' : 'gbr') : 'none'; qc[k] = (qc[k] || 0) + 1; });
+  renderM9Groups(m);
   $('bfQsrc').innerHTML = '<b>P50/P90 bukan dari Ensemble.</b> Ensemble hanya memberi satu angka; rentangnya diambil dari: ' +
     [['chronos', 'Chronos (P10/P50/P90 dari CSV-nya)'], ['gbr', 'Regressor kuantil (pohon yang sama dengan Regressor, dilatih ke P50 dan P90)'], ['err', 'error historis ' + BASIS_NAME[cfg.basis] + ' (sebaran order in ÷ forecast 6 bulan, dikali forecast)'], ['none', 'tidak ada, memakai rumus Standar']]
       .filter(function (x) { return qc[x[0]]; }).map(function (x) { return '<span><b>' + qc[x[0]] + ' SKU</b> ' + x[1] + '</span>'; }).join(' · ') + '. ' + (cfg.qsrc === 'auto' ? 'Otomatis = yang pertama tersedia, urut seperti itu.' : 'Dipaksa: ' + QSRC_NAME[cfg.qsrc] + '.');
@@ -4288,7 +4318,7 @@ function m9Status() {
 }
 // Buffer per SKU from M9 (pipeline.json "buffer"): B = max(0, M9 × (1 + S + λ) − ORIG), λ one per machine group so
 // the group total is the mill rule's total (allocation) or max(L, step × mill total) with L from P95 (sizing).
-function m9Buffers(m, step) {
+function m9Buffers(m, step, totals) {
   var R = m.m9; if (!R) return null;
   var items = [], by = {}; m.skus.forEach(function (s) { by[s.key] = s; });
   Object.keys(R.art).forEach(function (id) {
@@ -4296,10 +4326,13 @@ function m9Buffers(m, step) {
     var lead = keys.slice().sort(function (x, y) { return a.sh[y] - a.sh[x]; })[0], mc = machineOf(by[lead]);
     items.push({ key: id, sku: id, cat: a.cat, group: mc && !mc.guess ? 'M: ' + mc.v : 'CAT: ' + a.cat, orig: a.orig, M9: a.M9, P95: a.P95, phaseOut: a.orig <= 0 || !!a.out, sh: a.sh });
   });
-  var out = {};
-  M9.buffer(items, step).forEach(function (it) {
+  var out = {}, grp = {};
+  M9.buffer(items, step, totals).forEach(function (it) {
+    var g = grp[it.group] = grp[it.group] || { g: it.group, n: 0, mill: it.groupMill, L: it.groupL, T: it.groupT, B: 0, manual: it.manual };
+    g.n++; g.B += it.B;
     Object.keys(it.sh).forEach(function (k) { var o = {}; Object.keys(it).forEach(function (f) { o[f] = it[f]; }); o.B = it.B * it.sh[k]; o.M9 = it.M9 * it.sh[k]; o.orig = it.orig * it.sh[k]; o.artB = it.B; o.artM9 = it.M9; o.artOrig = it.orig; o.n = Object.keys(it.sh).length; out[k] = o; });
   });
+  m.m9groups = Object.keys(grp).map(function (k) { return grp[k]; }).sort(function (a, b) { return b.mill - a.mill; });
   return out;
 }
 // Forecast runs on request: an edit in the Forecast sheet counts as pending until ▶ Jalankan forecast (saves a retrain,

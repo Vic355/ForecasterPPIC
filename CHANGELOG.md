@@ -9,7 +9,8 @@ of this repository. Dates are when the change reached `main`. How the parts fit 
   backtest (74.0% accuracy against 62.6% for HQ ORIG). Its seven ONNX models run in the browser with onnxruntime-web; the
   inputs are rebuilt in `public/model/m9.js` and match the Python pipeline exactly (`test/m9_parity.mjs`). Saran buffer
   has a new default strategy **Model v3.1 (M9)**: the buffer above HQ ORIG is shared per machine group by M9 and the safety
-  margin, with the mill rule's total (*Alokasi*) or a smaller total (*Sizing 90–60%*); PP = ORIG + buffer − free stock.
+  margin, with the mill rule's total (*Alokasi*) or a smaller total (*Sizing 90–60%*), or a total the planner types per group
+  (*Total buffer per grup*); PP = ORIG + buffer − free stock.
   Closing reader fixes found while testing: it picks the mill's own sheet (SRG (CT)) instead of Ecomm (CT), reads SALES
   FORECAST (ORIG) / (REV) instead of the GAP column next to them (also in `ingest/ingest_closing.py`), and reads
   KETERANGAN. SheetJS, onnxruntime-web and the fonts are served from the site, and `public/web.config` plus

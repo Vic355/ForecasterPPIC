@@ -114,7 +114,8 @@ network). A second LightGBM model gives P95, the high level used to size the buf
   B = max(0, M9 × (1 + S + λ) − ORIG), at least 100 ctn when above 0, 0 when the SKU has no ORIG for M+1 or is phase-out.
   S per SKU is in `pipeline.json` (category value for SKUs with under 6 months). λ is one per machine group (category when
   the machine is unknown) so the group total equals the mill rule's (**Total buffer v3.1: Alokasi**), or
-  max(L, step × mill total) with L from P95 (**Sizing 90% … 60%**). PP = HQ ORIG + B − free stock. M+2 and M+3 use the
+  max(L, step × mill total) with L from P95 (**Sizing 90% … 60%**). **Total buffer per grup** lets the planner type a
+  group's total instead (e.g. Facial Softpack 2,000 ctn); the model shares it out the same way. Empty = the advised total. PP = HQ ORIG + B − free stock. M+2 and M+3 use the
   mill rule on HQ ORIG.
 - Retrain after each closing by re-running the export and replacing `public/model/`.
 

@@ -213,8 +213,9 @@
     return { v: 0, src: 'tidak ada' };
   }
   /* Buffer per SKU. items: [{ key, group, orig, M9, P95, sku, cat, phaseOut }]. step = 1 is the allocation option
-     (total = mill rule total of the group); step < 1 is the sizing option, T = max(lean total L, step x mill total). */
-  function buffer(items, step) {
+     (total = mill rule total of the group); step < 1 is the sizing option, T = max(lean total L, step x mill total).
+     totals: { group: cartons } typed by the planner; such a group uses that total instead, shared out the same way. */
+  function buffer(items, step, totals) {
     step = step || 1; var bmin = state.P.buffer.b_min || CFG.b_min, cap = state.P.buffer.lean_total_cap_share_of_orig || 0.5;
     var groups = {};
     items.forEach(function (it) {
@@ -224,12 +225,12 @@
     });
     Object.keys(groups).forEach(function (g) {
       var d = groups[g], Mt = 0, L = 0; d.forEach(function (it) { Mt += it.Bmill; L += it.Lrow; });
-      var T = step >= 1 ? Mt : Math.max(L, step * Mt);
+      var man = totals && isNum(totals[g]) && totals[g] >= 0, T = man ? totals[g] : step >= 1 ? Mt : Math.max(L, step * Mt);
       var b = function (lam, it) { if (it.phaseOut) return 0; var raw = Math.max(0, it.M9 * Math.max(0, 1 + it.S + lam) - it.orig); return raw > 0 ? Math.max(raw, bmin) : 0; };
-      if (T <= 0) { d.forEach(function (it) { it.B = 0; it.lambda = null; it.groupT = 0; it.groupMill = Mt; it.groupL = L; }); return; }
+      if (T <= 0) { d.forEach(function (it) { it.B = 0; it.lambda = null; it.groupT = 0; it.groupMill = Mt; it.groupL = L; it.manual = man; }); return; }
       var lo = -5, hi = 20;
       for (var k = 0; k < 60; k++) { var mid = (lo + hi) / 2, sum = 0; d.forEach(function (it) { sum += b(mid, it); }); if (sum < T) lo = mid; else hi = mid; }
-      d.forEach(function (it) { it.B = b(hi, it); it.lambda = hi; it.groupT = T; it.groupMill = Mt; it.groupL = L; });
+      d.forEach(function (it) { it.B = b(hi, it); it.lambda = hi; it.groupT = T; it.groupMill = Mt; it.groupL = L; it.manual = man; });
     });
     return items;
   }
