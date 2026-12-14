@@ -53,7 +53,7 @@ html[data-theme=dark] .rel h3 .cur { color: #1b1206; }
 // Newest first. v = pull request number (null for changes before pull requests). Keep in step with CHANGELOG.md.
 var REPO = 'https://github.com/Vic355/ForecasterPPIC/pull/';
 var R = [
-  { v: null, d: '2026-12-14', t: 'Model terbaik (M9, model v3.1) di Forecast dan Saran buffer; siap untuk IIS intranet', a: ['Forecast Desk', 'Dokumen'], p: [
+  { v: 30, d: '2026-12-14', t: 'Model terbaik (M9, model v3.1) di Forecast dan Saran buffer; siap untuk IIS intranet', a: ['Forecast Desk', 'Dokumen'], p: [
     '<b>Forecast AI M+1 = M9</b>, pemenang uji 13 bulan (akurasi 74,0% vs Forecast HQ ORIG 62,6%). Model ONNX dijalankan di browser, tanpa server Python. M+2 dan M+3 tetap ensemble.',
     'Strategi buffer baru <b>Model v3.1 (M9)</b>, bawaan untuk SKU dengan hasil M9: buffer di atas HQ ORIG dibagi per grup mesin dengan total aturan mill (<i>Alokasi</i>) atau total yang diperkecil (<i>Sizing 90–60%</i>). Rencana produksi = ORIG + buffer − stok bebas.',
     'Perbaikan baca closing: lembar <b>SRG (CT)</b> dipilih, bukan Ecomm (CT); kolom <b>SALES FORECAST (ORIG)</b> dibaca, bukan kolom GAP di sebelahnya. Kolom KETERANGAN ikut dibaca.',
