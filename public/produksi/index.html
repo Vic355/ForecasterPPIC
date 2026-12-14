@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Perencanaan Produksi · PPIC</title>
-<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Literata:opsz,wght@7..72,500;7..72,600&family=Source+Sans+3:wght@400;600;700&family=Source+Code+Pro:wght@400;500&display=swap">
+<link rel="stylesheet" href="../vendor/fonts/fonts.css">
 <style>
 :root { --font: "Source Sans 3", system-ui, -apple-system, "Segoe UI", sans-serif; --mono: "Source Code Pro", ui-monospace, Menlo, Consolas, monospace; --serif: Literata, Georgia, serif; --W: 34px; --RH: 34px; --LW: 150px; }
 html[data-theme=sepia]{--bg:#efe9dc;--paper:#fcf8ef;--panel2:#f5efe2;--ink:#2b2a26;--mut:#6a665c;--line:#dcd3c0;--line2:#e9e2d2;--acc:#3f6b56;--acc2:#e3ece3;--bad:#b23a2a;--badbg:#f7e0d8;--warn:#865a00;--warnbg:#f8ecd0;--mid:#c48e1c;--ok:#2e7a4b;--okbg:#e0efe2;--blu:#2d5f9a;--blubg:#e4ebf3;--th:#f2ecdf;--grp:#f6f1e6;--hover:#f3eddf;--offb:#e6dfcf;--input:#fffdf7;--shadow:rgba(80,60,20,.12);--hot:#c8452f}
@@ -955,7 +955,7 @@ function main(PLAN, STORE) {
     render(); sayStep();
   }
   function loadScript(src) { return new Promise(function (res, rej) { var x = document.createElement('script'); x.src = src; x.onload = res; x.onerror = rej; document.head.appendChild(x); }); }
-  function withXlsx() { return window.XLSX ? Promise.resolve() : loadScript('https://cdnjs.cloudflare.com/ajax/libs/xlsx/0.18.5/xlsx.full.min.js'); }
+  function withXlsx() { return window.XLSX ? Promise.resolve() : loadScript('../vendor/xlsx.full.min.js'); }
   function download(blob, name) { var a = document.createElement('a'); a.href = URL.createObjectURL(blob); a.download = name; document.body.appendChild(a); a.click(); setTimeout(function () { URL.revokeObjectURL(a.href); a.remove(); }, 500); }
   function exportXlsx(tpl) {
     var ds = DAYS.filter(function (d) { return d <= MONTH_END || S.rows.some(function (r) { return r.plan[d]; }); });

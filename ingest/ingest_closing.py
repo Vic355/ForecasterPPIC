@@ -73,8 +73,9 @@ FIELDS: list[tuple[str, list[str]]] = [
     ("balance_prod",          [r"balance\s*prod"]),
     ("planning_prod",         [r"planning\s*prod", r"plan(ning)?\s*produ"]),
     ("actual_tp_to_wh",       [r"actual", r"tp\s*to\s*w/?h"]),
-    ("forecast_hq_orig",      [r"forecast.*orig", r"\(orig"]),
-    ("forecast_hq_rev",       [r"forecast.*rev", r"\(rev"]),
+    # not the "GAP Op.Stock+Act.Prod vs FO(ORIG)" column that comes just before SALES FORECAST (ORIG)
+    ("forecast_hq_orig",      [r"^(?!.*\bgap\b).*forecast.*orig", r"^(?!.*\bgap\b).*\(orig"]),
+    ("forecast_hq_rev",       [r"^(?!.*\bgap\b).*forecast.*rev", r"^(?!.*\bgap\b).*\(rev"]),
     ("inquiry_sdd",           [r"\binq", r"\bsdd\b"]),
     ("outstanding_delivery",  [r"outs"]),
     ("delivery_gi",           [r"\(gi\)|\bgi\b", r"deliver"]),
