@@ -24,7 +24,7 @@ Everything else, including the forecast model, is the same on IIS and on Cloudfl
 ## Steps
 
 1. Copy the whole `public/` folder to the server, for example `C:\inetpub\ppic\` (keep its subfolders: `model\`,
-   `vendor\`, `produksi\`, `mrp\`, `riwayat\`). `public\web.config` comes with it.
+   `vendor\`, `js\`). `public\web.config` comes with it.
 2. In IIS Manager, either add a **Website** whose physical path is that folder (e.g. `http://172.16.XX.XX:8080/`), or
    add an **Application** under the default site (e.g. `http://172.16.XX.XX/ppic/`). Both work: the app uses relative
    paths.
