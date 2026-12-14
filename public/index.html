@@ -6,11 +6,11 @@
 <style>body{margin:0}[hidden]{display:none!important}:root{--lamp-merah:var(--bad);--lamp-kuning:var(--mid);--lamp-hijau:var(--ok);--lamp-biru:var(--blu)}</style>
 <title>PPIC Decision Support System</title>
 <meta name="claude:viewport-fit-sides" content="cover">
-<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Literata:opsz,wght@7..72,500;7..72,600&family=Source+Sans+3:wght@400;600;700&family=Source+Code+Pro:wght@400;500&family=Noto+Sans+SC:wght@400;700&display=swap">
+<link rel="stylesheet" href="vendor/fonts/fonts.css">
 <style>
 /* Layout: one working sheet like the mockup's "Input Data & Model" tab — controls on top, column map + checks side by side, SKU preview below. Plain Excel look, colour only for status. */
 /* Themes (Design 10): sepia default, light, dark. D10 names (--paper, --ink, --acc ...) and the app's own names map to the same colours. */
-:root { --font: "Source Sans 3", "Noto Sans SC", system-ui, -apple-system, "Segoe UI", sans-serif; --mono: "Source Code Pro", ui-monospace, Menlo, Consolas, monospace; --serif: Literata, Georgia, serif; }
+:root { --font: "Source Sans 3", "Noto Sans SC", "Microsoft YaHei", system-ui, -apple-system, "Segoe UI", sans-serif; --mono: "Source Code Pro", ui-monospace, Menlo, Consolas, monospace; --serif: Literata, Georgia, serif; }
 html[data-theme=sepia]{--bg:#efe9dc;--paper:#fcf8ef;--panel2:#f5efe2;--ink:#2b2a26;--mut:#6a665c;--line:#dcd3c0;--line2:#e9e2d2;--acc:#3f6b56;--acc2:#e3ece3;--bad:#b23a2a;--badbg:#f7e0d8;--warn:#865a00;--warnbg:#f8ecd0;--mid:#c48e1c;--ok:#2e7a4b;--okbg:#e0efe2;--blu:#2d5f9a;--blubg:#e4ebf3;--note:#f6e9c0;--notel:#d9bc63;--notet:#4d3d0c;--th:#f2ecdf;--grp:#f6f1e6;--hover:#f3eddf;--foot:#efe9dc;--offb:#f3eee3;--input:#fffdf7;--shadow:rgba(80,60,20,.12);--s1:#2d6aa8;--s2:#c8622f}
 html[data-theme=light]{--bg:#eef0f2;--paper:#ffffff;--panel2:#f5f6f7;--ink:#1d222a;--mut:#5c6470;--line:#d5d9de;--line2:#e7e9ec;--acc:#1f6b5c;--acc2:#e1f0ec;--bad:#b3261e;--badbg:#fbe5e2;--warn:#8a5a00;--warnbg:#fdf0d6;--mid:#c88a12;--ok:#1e7a44;--okbg:#e1f3e8;--blu:#1f5fbf;--blubg:#e6eefb;--note:#fff4cf;--notel:#e7c95f;--notet:#4f3f0a;--th:#f1f3f5;--grp:#f6f7f8;--hover:#f3f5f7;--foot:#eef0f2;--offb:#f4f5f7;--input:#fff;--shadow:rgba(20,30,40,.10);--s1:#2a78d6;--s2:#eb6834}
 html[data-theme=dark]{--bg:#1b2026;--paper:#232a32;--panel2:#29303a;--ink:#e4dfd3;--mut:#a3aab4;--line:#38404b;--line2:#2d343e;--acc:#e3a55e;--acc2:#3d3223;--bad:#ff8272;--badbg:#3d201c;--warn:#f0b75a;--warnbg:#382c17;--mid:#e0a63a;--ok:#66d293;--okbg:#17322a;--blu:#86b4ff;--blubg:#1a2740;--note:#3a3220;--notel:#7a6430;--notet:#e8d6a6;--th:#272e37;--grp:#262c34;--hover:#28303a;--foot:#1f252c;--offb:#181c21;--input:#151a1f;--shadow:rgba(0,0,0,.35);--s1:#6ea8f0;--s2:#e8875a;color-scheme:dark}
@@ -1113,7 +1113,7 @@ body.pskon #ppBalTop { display: none; }
           <select id="fcCat" aria-label="Kategori" style="width:auto"></select>
           <select id="fcFree" aria-label="Saring kolom bebas" style="width:auto" hidden></select>
           <select id="fcGrp" aria-label="Kelompokkan menurut" style="width:auto"></select>
-          <select id="fcModel" aria-label="Model di kolom Forecast AI" style="width:auto"><option value="">Forecast AI: gabungan</option><option value="holt">Model: Holt</option><option value="hqc">Model: HQ terkoreksi</option><option value="gbr">Model: Regressor</option><option value="chronos">Model: Chronos</option></select>
+          <select id="fcModel" aria-label="Model di kolom Forecast AI" style="width:auto"><option value="">Forecast AI: M9 (M+1) + gabungan</option><option value="m9">Model: M9 (v3.1, M+1)</option><option value="holt">Model: Holt</option><option value="hqc">Model: HQ terkoreksi</option><option value="gbr">Model: Regressor</option><option value="chronos">Model: Chronos</option></select>
           <select id="fcLimit" aria-label="Jumlah SKU per famili" style="width:auto"><option value="10">10 SKU teratas per famili</option><option value="all">Semua SKU</option></select>
           <label class="chk"><input type="checkbox" id="fcShowExcl"> Tampilkan SKU diskontinu / diganti</label>
           <label class="chk" title="Hanya SKU yang paling memengaruhi akurasi forecast"><input type="checkbox" id="fcVitalOnly"> Hanya SKU vital ⚑</label>
@@ -1139,7 +1139,8 @@ body.pskon #ppBalTop { display: none; }
       <div class="seg" title="Dari mana P50 dan P90 (rentang forecast) diambil untuk strategi Kuantil P90"><span>P50/P90 dari</span><button type="button" data-bk="qsrc" data-bv="auto">Otomatis</button><button type="button" data-bk="qsrc" data-bv="chronos">Chronos</button><button type="button" data-bk="qsrc" data-bv="gbr">Regressor</button><button type="button" data-bk="qsrc" data-bv="err">Error historis</button></div>
       <div class="seg" title="Hitung buffer dan rencana produksi kedua dengan forecast lain, berdampingan"><span>Bandingkan dengan</span><button type="button" data-bk="cmp" data-bv="">Tidak</button><button type="button" data-bk="cmp" data-bv="hq">Forecast HQ</button><button type="button" data-bk="cmp" data-bv="ml">Ensemble AI</button><button type="button" data-bk="cmp" data-bv="chronos">Chronos</button><button type="button" data-bk="cmp" data-bv="avg">Rata-rata</button></div>
       <div class="seg" title="Dipakai skor buffer dan pemilih strategi: kekurangan stok lebih mahal daripada kelebihan"><span>Kurang dihitung</span><button type="button" data-bk="sw" data-bv="2">2× lebih</button><button type="button" data-bk="sw" data-bv="3">3× lebih</button></div>
-      <span class="sub">Rencana produksi = Forecast + Buffer final − Stok bebas</span>
+      <div class="seg" title="Model v3.1: Alokasi = total per grup mesin sama dengan aturan mill (kurang −33%, lebih −6% di uji 13 bulan). Sizing = total diturunkan bertahap (90% … 60% dari aturan mill) tetapi tidak di bawah total P95 (L)."><span>Total buffer v3.1</span><button type="button" data-bk="m9step" data-bv="1">Alokasi</button><button type="button" data-bk="m9step" data-bv="0.9">Sizing 90%</button><button type="button" data-bk="m9step" data-bv="0.8">80%</button><button type="button" data-bk="m9step" data-bv="0.7">70%</button><button type="button" data-bk="m9step" data-bv="0.6">60%</button></div>
+      <span class="sub">Rencana produksi = Forecast + Buffer final − Stok bebas (strategi Model v3.1: HQ ORIG + Buffer − Stok bebas)</span>
       <div class="bfqs" id="bfQsrc"></div>
     </section>
     <section class="panel bfguide" id="bfGuide" aria-label="Arti strategi buffer"></section>
@@ -1356,7 +1357,9 @@ body.pskon #ppBalTop { display: none; }
 <div id="busyB" hidden role="status"><span class="busy-s sm" aria-hidden="true"></span><span id="busyBT"></span></div>
 <div id="appErr" hidden role="alert"><b id="appErrT">Terjadi kesalahan</b><span id="appErrM"></span><small id="appErrS"></small><span class="ae-b"><button type="button" class="v-btn sm" id="appErrR">Muat ulang</button><button type="button" class="v-btn sm" id="appErrX">Tutup</button></span></div>
 
-<script src="https://cdnjs.cloudflare.com/ajax/libs/xlsx/0.18.5/xlsx.full.min.js"></script>
+<script src="vendor/xlsx.full.min.js"></script>
+<script src="vendor/ort/ort.wasm.min.js"></script>
+<script src="model/m9.js"></script>
 <script src="tabel.js"></script>
 <script src="rencana-excel.js"></script>
 <script>
@@ -1405,6 +1408,7 @@ var FIELDS = [
   ['brand', 'Brand', 'Kelompok Brand · Kategori', [/\bbrand\b/, /\bmere?k\b/]],
   ['category', 'Kategori', 'Kelompok Brand · Kategori', [/categor/, /kategori/]],
   ['uom', 'Satuan', 'Saring baris kg', [/^uom$/, /\bunit\b/, /satuan/]],
+  ['keterangan', 'Keterangan (status)', 'Fitur model v3.1 (phase-out, NPD)', [/^keterangan/]],
   ['net_weight_kg', 'Berat bersih', 'Karton → ton', [/net+\s*weight/, /berat\s*bersih/]],
   ['buffer_suggestion', 'Saran buffer saat ini', 'Buffer', [/buffer/]],
   ['opening_stock', 'Stok awal', 'Stok, cek gap', [/opening/]],
@@ -1414,8 +1418,9 @@ var FIELDS = [
   ['balance_prod', 'Sisa produksi', 'Rencana vs aktual', [/balance\s*prod/]],
   ['planning_prod', 'Rencana produksi', 'Rencana vs aktual', [/planning\s*prod/, /plan(ning)?\s*produ/]],
   ['actual_tp_to_wh', 'Aktual (TP ke gudang)', 'Rencana vs aktual, cek gap', [/actual/, /tp\s*to\s*w\/?h/]],
-  ['forecast_hq_orig', 'Forecast HQ ORIG', 'Forecast HQ (apa adanya)', [/forecast.*orig/, /\(orig/]],
-  ['forecast_hq_rev', 'Forecast HQ REV', 'Forecast HQ (apa adanya)', [/forecast.*rev/, /\(rev/]],
+  // not the "GAP Op.Stock+Act.Prod vs FO(ORIG)" column that comes just before SALES FORECAST (ORIG) in the closing
+  ['forecast_hq_orig', 'Forecast HQ ORIG', 'Forecast HQ (apa adanya)', [/^(?!.*\bgap\b).*forecast.*orig/, /^(?!.*\bgap\b).*\(orig/]],
+  ['forecast_hq_rev', 'Forecast HQ REV', 'Forecast HQ (apa adanya)', [/^(?!.*\bgap\b).*forecast.*rev/, /^(?!.*\bgap\b).*\(rev/]],
   ['inquiry_sdd', 'Inquiry (SDD)', 'Fitur ML', [/\binq/, /\bsdd\b/]],
   ['outstanding_delivery', 'Outstanding delivery', 'Pemenuhan', [/outs/]],
   ['delivery_gi', 'Delivery (GI)', 'Pemenuhan', [/\(gi\)|\bgi\b/, /deliver/]],
@@ -1425,7 +1430,7 @@ var FIELDS = [
   ['gap_vs_forecast', 'Gap (stok awal + aktual − ORIG)', 'Cek kualitas', [/\bgap\b/, /less\s*\/\s*over/, /over\s*\/\s*less/]]
 ];
 var REQUIRED = ['article_code', 'description', 'forecast_hq_orig', 'forecast_hq_rev', 'order_in'];
-var TEXT_FIELDS = ['article_code', 'nomat', 'description', 'brand', 'category', 'uom'];
+var TEXT_FIELDS = ['article_code', 'nomat', 'description', 'brand', 'category', 'uom', 'keterangan'];
 var NUMERIC = FIELDS.map(function (f) { return f[0]; }).filter(function (f) { return TEXT_FIELDS.indexOf(f) < 0; });
 var WEEK_RE = /(?:^|\s|\b)(?:w|wk|week|minggu|mg)\s*\.?\s*([1-5])\b/;
 var WEEK_HEAD = /^(?:w|wk|week|minggu|mg)\s*\.?\s*([1-5])\b/;
@@ -1556,6 +1561,11 @@ function sheetScore(name, g, plant) {
   if (nm.indexOf('stock') >= 0 && (nm.indexOf('prod') >= 0 || nm.indexOf('control') >= 0)) score += 1;
   var u = unitFromSheet(name);
   if (u === 'CT') score += 2;
+  // closings from 2026 also carry an "Ecomm (CT)" sheet (and NAT / Direct roll-ups) with the same PLAN code: prefer the
+  // mill's own sheet, e.g. "SRG (CT)" for plant 7079
+  var mill = { '7079': 'srg' }[String(plant || '').trim()];
+  if (mill && new RegExp('(^|[^a-z])' + mill + '([^a-z]|$)').test(nm)) score += 3;
+  if (/ecom|\bnat\b|direct|^sum\b/.test(nm)) score -= 3;
   if (u === 'MT') score -= 4;
   for (var r = 0; r < Math.min(12, g.rows); r++) {
     var t = '';
@@ -1698,7 +1708,7 @@ function extract(g, lay) {
     var rec = { sku_id: key, nomat: nomat, article_code: art, family: family, source_row: r + 1, description: desc !== null ? String(desc).trim() : null, issues: [] };
     if (g.marks) { var ff = [codeC, nomatC, descC].map(function (cc) { return cc === undefined ? null : g.marks[r + ',' + cc]; }).filter(Boolean); rec.font_flag = ff.indexOf('coret') >= 0 ? 'coret' : ff.length ? 'merah' : null; }
     if (!nomat) { issues.push([key, r, 'no_nomat', 'memakai Article Code sebagai kunci']); rec.issues.push('no_nomat'); }
-    ['brand', 'category'].forEach(function (f) { var x = cols[f] !== undefined ? g.get(r, cols[f]) : null; rec[f] = x === null || String(x).trim() === '' ? null : String(x).trim(); }); // closing sheets with Brand / Category columns
+    ['brand', 'category', 'keterangan'].forEach(function (f) { var x = cols[f] !== undefined ? g.get(r, cols[f]) : null; rec[f] = x === null || String(x).trim() === '' ? null : String(x).trim(); }); // closing sheets with Brand / Category columns
     rec.uom = uomC !== undefined && g.get(r, uomC) !== null ? String(g.get(r, uomC)).trim().toUpperCase() : (lay.unit || null);
     NUMERIC.forEach(function (f) {
       if (cols[f] === undefined) return;
@@ -2245,7 +2255,7 @@ function toCsv(rows) {
   return [cols.join(',')].concat(rows.map(function (r) { return cols.map(function (c) { return csvCell(r[c]); }).join(','); })).join('\n');
 }
 function csvCell(v) { if (v === null || v === undefined) return ''; var s = String(v); return /[",\n]/.test(s) ? '"' + s.replace(/"/g, '""') + '"' : s; }
-var SNAP_COLS = ['nomat', 'article_code', 'description', 'brand', 'category', 'family', 'source_row', 'font_flag', 'uom', 'hq_class', 'doi_target_days', 'net_weight_kg'].concat(NUMERIC.filter(function (f) { return f !== 'net_weight_kg'; }))
+var SNAP_COLS = ['nomat', 'article_code', 'description', 'brand', 'category', 'family', 'source_row', 'font_flag', 'uom', 'keterangan', 'hq_class', 'doi_target_days', 'net_weight_kg'].concat(NUMERIC.filter(function (f) { return f !== 'net_weight_kg'; }))
   .concat(['order_in_w1', 'order_in_w2', 'order_in_w3', 'order_in_w4', 'order_in_w5', 'order_in_week_sum', 'order_in_week_total']);
 
 /* ---------- rendering ---------- */
@@ -2543,7 +2553,8 @@ var STRATS = {
   tren: ['Ikuti tren', 'Buffer ikut arah order in bulan terakhir vs 2 bulan sebelumnya (×0,8–1,3).'],
   batas: ['Batas atas', 'Buffer paling banyak 10 hari forecast.'],
   kuantil: ['Kuantil P90', 'Buffer dari rentang forecast SKU itu sendiri: (P90 − P50) disesuaikan ke service level dan lead time, ditambah selisih bila P50 di atas forecast dasar. P90 dari Chronos, regressor kuantil, atau error historis SKU.'],
-  habiskan: ['Habiskan stok', 'Buffer 0 dan tidak produksi: untuk SKU edisi atau yang akan berhenti.']
+  habiskan: ['Habiskan stok', 'Buffer 0 dan tidak produksi: untuk SKU edisi atau yang akan berhenti.'],
+  m9: ['Model v3.1 (M9)', 'Buffer di atas Forecast HQ ORIG dari model terbaik uji 13 bulan: B = maks(0, M9 × (1 + S + λ) − ORIG), λ per grup mesin agar total grup = total aturan mill (atau total sizing). Rencana produksi = ORIG + B − stok bebas.']
 };
 // plain-language meaning of each strategy: [artinya, cocok untuk, risiko]
 var STRAT_PLAIN = {
@@ -2552,10 +2563,11 @@ var STRAT_PLAIN = {
   tren: ['Buffer ikut arah order in terakhir: naik bila order in naik, turun bila turun (×0,8 sampai ×1,3).', 'SKU yang sedang naik daun atau sedang menurun pelan-pelan.', 'Telat bila pola tiba-tiba berbalik.'],
   batas: ['Buffer biasa, tapi paling banyak 10 hari penjualan.', 'SKU yang sebaran errornya besar sehingga rumus biasa memberi buffer berlebihan.', 'Bisa kurang di bulan yang melonjak.'],
   kuantil: ['Buffer dari rentang forecast SKU itu sendiri: jarak dari P50 (angka tengah) ke P90 (angka yang 9 dari 10 bulan tidak terlampaui).', 'SKU yang tidak teratur, karena rentangnya diukur dari SKU itu, bukan dari famili.', 'Butuh histori; SKU baru memakai rentang kelasnya.'],
-  habiskan: ['Tidak ada buffer dan tidak produksi: stok yang ada dihabiskan.', 'SKU edisi, promo, atau yang akan berhenti.', 'Kosong bila ternyata masih laku.']
+  habiskan: ['Tidak ada buffer dan tidak produksi: stok yang ada dihabiskan.', 'SKU edisi, promo, atau yang akan berhenti.', 'Kosong bila ternyata masih laku.'],
+  m9: ['Buffer diberikan ke SKU yang menurut M9 (plus margin aman S dari meleset M9 6 bulan terakhir) akan order di atas HQ ORIG. Total per grup mesin tetap sama dengan aturan mill, hanya dipindah ke SKU yang butuh.', 'Semua SKU reguler: di uji 13 bulan kekurangan turun 33% dan kelebihan 6% dibanding aturan mill.', 'SKU baru atau tanpa Forecast HQ M+1 tidak dapat buffer dari model ini.']
 };
 var DEFAULT_SPREAD = 0.25;
-function bufCfg() { var c = state.bufCfg || {}; return { basis: c.basis || 'hq', sl: c.sl || 95, lt: c.lt || 14, sw: c.sw || 2, qsrc: c.qsrc || 'auto', cmp: c.cmp || '' }; }
+function bufCfg() { var c = state.bufCfg || {}; return { basis: c.basis || 'hq', sl: c.sl || 95, lt: c.lt || 14, sw: c.sw || 2, qsrc: c.qsrc || 'auto', cmp: c.cmp || '', m9step: c.m9step || 1 }; }
 function saveBuf() { try { localStorage.setItem('ppic_buf', JSON.stringify({ cfg: state.bufCfg || {}, strat: state.bufStrat || {}, edits: state.bufEdits || {}, review: state.bufReview || {} })); } catch (e) {} }
 function loadBuf() { try { var o = JSON.parse(localStorage.getItem('ppic_buf') || '{}') || {}; state.bufCfg = o.cfg || {}; state.bufStrat = o.strat || {}; state.bufEdits = o.edits || {}; state.bufReview = o.review || {}; } catch (e) { state.bufCfg = {}; state.bufStrat = {}; state.bufEdits = {}; state.bufReview = {}; } }
 // basis forecast for a month: HQ, ML or the average of the two that exist
@@ -2732,17 +2744,22 @@ function bufferModel(m, over, prop) {
   prop = prop || 'bf'; if (over) Object.keys(over).forEach(function (k) { cfg[k] = over[k]; });
   z0 = BUF_Z[cfg.sl] || 1.64;
   var ltF = Math.sqrt(cfg.lt / 30), mo = m.future[0], rows = [], K = m.closingMonths.length;
-  var bt = bufBacktest(m, cfg);
+  var bt = bufBacktest(m, cfg), B9 = m9Buffers(m, cfg.m9step);
   m.fams.forEach(function (f) {
     var sp = familySpread(f, m, cfg.basis), spS = sp.v * 1.4;
     if (prop === 'bf') f.buf = { spread: sp };
     f.skus.forEach(function (s) {
       var b = basisOf(s, mo, cfg.basis, false), F = b ? Math.max(0, b.v) : 0;
-      var q = quantAt(s, m, K, F, cfg.basis), auto = autoStrategy(s, m, q), st = state.bufStrat[s.key] || state.bufStrat['fam:' + f.key] || state.bufStrat['fam:' + f.base] || auto[0];
+      var q = quantAt(s, m, K, F, cfg.basis), auto = autoStrategy(s, m, q), b9 = B9 && B9[s.key];
+      if (b9 && auto[0] !== 'habiskan') auto = ['m9', 'model v3.1: M9 ' + n(Math.round(b9.M9)) + ' vs ORIG ' + n(Math.round(b9.orig))];
+      var st = state.bufStrat[s.key] || state.bufStrat['fam:' + f.key] || state.bufStrat['fam:' + f.base] || auto[0];
+      if (st === 'm9' && !b9) st = auto[0] === 'm9' ? 'standar' : auto[0];
+      if (st === 'm9') { F = Math.max(0, s.fhq[mo] || 0); b = { v: F, src: 'HQ ORIG (model v3.1)' }; }
       var z = z0, fac = 1, note = '', tf = trendFac(s, m, K);
       if (st === 'defensif') { z = Math.max(z0, 2.05); fac = 1.15; }
       if (st === 'tren') { fac = tf; note = '×' + fmt.format(Math.round(fac * 100) / 100) + ' tren'; }
-      var sug = stratBuf(st, F, z0, spS, ltF, tf, q);
+      var sug = st === 'm9' ? b9.B : stratBuf(st, F, z0, spS, ltF, tf, q);
+      if (st === 'm9') note = 'M9 ' + n(Math.round(b9.M9)) + ', S ' + fmt.format(Math.round(b9.S * 100)) + '% (' + b9.Ssrc + '), λ ' + fmt.format(Math.round(b9.lambda * 100) / 100) + ', grup ' + b9.group + ': total ' + n(Math.round(b9.groupT)) + (b9.groupT !== b9.groupMill ? ' (aturan mill ' + n(Math.round(b9.groupMill)) + ')' : '') + (b9.n > 1 ? ' · satu artikel ' + b9.n + ' Nomat: buffer artikel ' + n(Math.round(b9.artB)) + ', bagian Nomat ini ' + fmt.format(Math.round(b9.sh[s.key] * 100)) + '%' : '');
       if (st === 'batas' && z0 * spS * F * ltF > F * 10 / 30) note = 'dibatasi 10 hari';
       if (st === 'kuantil') note = q ? 'P50 ' + n(Math.round(q.p50)) + ', P90 ' + n(Math.round(q.p90)) + ' dari ' + q.src : 'belum ada P90 (Chronos, regressor atau error historis), memakai rumus Standar';
       sug = Math.round(sug);
@@ -2758,9 +2775,10 @@ function bufferModel(m, over, prop) {
           var Fi, bi, ppi, qi = q;
           if (i === 0) { Fi = F; bi = fin; ppi = prod; }
           else {
-            var b2 = basisOf(s, mo2, cfg.basis, false); if (!b2) { stop = true; return; }
+            var b2 = basisOf(s, mo2, st === 'm9' ? 'hq' : cfg.basis, false); if (!b2) { stop = true; return; }
             Fi = Math.max(0, b2.v); qi = quantFut(s, m, mo2, Fi, q, F);
-            bi = s.offF && s.offF[mo2] ? 0 : Math.round(stratBuf(st, Fi, z0, spS, ltF, tf, st === 'kuantil' ? qi : null));
+            // model v3.1 sizes M+1 only; later months keep the mill rule on HQ ORIG
+            bi = s.offF && s.offF[mo2] ? 0 : Math.round(st === 'm9' ? M9.millRule(Fi) : stratBuf(st, Fi, z0, spS, ltF, tf, st === 'kuantil' ? qi : null));
             ppi = st === 'habiskan' ? 0 : Math.max(0, Math.round(Fi + bi - beg));
           }
           var end = beg + ppi - Fi;
@@ -3764,6 +3782,7 @@ function forecastModel(c) {
   famList.forEach(function (f) { f.skus.sort(function (a, b) { return b.weight - a.weight; }); f.excl.sort(function (a, b) { return b.weight - a.weight; }); });
   mm.skus = incl; mm.fams = famList; mm.excl = skus.filter(function (s) { return incl.indexOf(s) < 0; });
   abcXyz(mm);
+  mm.src = c;
   runML(mm);
   return mm;
 }
@@ -3865,7 +3884,7 @@ function abcXyz(m) {
 // Ensemble: weight per SKU ∝ 1 / (error + 0.05)², error = WAPE of that model's one-month-ahead backtest,
 // pulled toward its category's and the global error when the SKU has few months, then toward equal weights.
 // The backtest is walk-forward: each closing month is predicted only from months before it (weights too).
-var MODELS = { holt: 'Holt', hqc: 'HQ terkoreksi', gbr: 'Regressor', chronos: 'Chronos' };
+var MODELS = { holt: 'Holt', hqc: 'HQ terkoreksi', gbr: 'Regressor', chronos: 'Chronos', m9: 'M9 (model v3.1)' };
 var MODEL_KEYS = ['holt', 'hqc', 'gbr', 'chronos'];
 var ENS = { prior: 0.6, catK: 3, skuK: 2, eqK: 2, floor: 0.05 };
 var GBR = { trees: 80, depth: 3, lr: 0.1, bins: 32, minRows: 12, btMonths: 6, tau: 0.9 };
@@ -4118,8 +4137,8 @@ function runML(m) {
   var cms = m.closingMonths, K = cms.length, Rs = [];
   for (var k = 0; k <= K; k++) Rs.push(ratioOf(m.skus, cms, k).r);
   m.R = Rs[K];
-  var G = gbrRun(m, Rs), C = chronosFor(m), E = { sku: {}, cat: {}, glob: {} };
-  m.gbr = G; m.chr = C; m.bt = [];
+  var G = gbrRun(m, Rs), C = chronosFor(m), E = { sku: {}, cat: {}, glob: {} }, M9R = m9Run(m);
+  m.gbr = G; m.chr = C; m.bt = []; m.m9 = M9R;
   m.skus.forEach(function (s) { s.bt = {}; s.btm = {}; });
   for (var k2 = 1; k2 < K; k2++) {
     var mo = cms[k2], t = { m: mo, oi: 0, mlAbs: 0, hqAbs: 0, ml: 0, hq: 0, n: 0, mods: {} }, pend = [];
@@ -4154,10 +4173,13 @@ function runML(m) {
       if (p.holt !== null) pr.holt = p.holt; if (p.hqc !== null) pr.hqc = p.hqc;
       if (G.fut[s.key] && typeof G.fut[s.key][fm] === 'number') pr.gbr = G.fut[s.key][fm];
       var ch = C.fut[s.key] && C.fut[s.key][fm]; if (ch) pr.chronos = ch.p50;
-      var av = Object.keys(pr); if (!av.length) return;
+      var av = Object.keys(pr), r0 = i === 0 && M9R && M9R.month === fm ? M9R.by[s.key] : null;
+      if (!av.length) { if (r0) { s.ml[fm] = Math.round(r0.M9); s.mlInfo[fm] = { ml: r0.M9, m9: r0.M9, p95: r0.P95, holt: null, hqc: null, gbr: null, chronos: null, chLo: null, chHi: null, r: p.r, w: 0, wts: {}, src: 'm9' }; } return; }
       var w = ensWeights(s, av, E), v = 0; av.forEach(function (x) { v += w[x] * pr[x]; });
       s.ml[fm] = Math.round(v);
       s.mlInfo[fm] = { ml: v, holt: p.holt, hqc: p.hqc, gbr: pr.gbr === undefined ? null : pr.gbr, chronos: ch ? ch.p50 : null, chLo: ch ? ch.p10 : null, chHi: ch ? ch.p90 : null, r: p.r, w: w.holt || 0, wts: w };
+      var r9 = i === 0 && M9R && M9R.month === fm ? M9R.by[s.key] : null; // M+1: the v3.1 model replaces the ensemble
+      if (r9) { s.mlInfo[fm].m9 = r9.M9; s.mlInfo[fm].p95 = r9.P95; s.mlInfo[fm].ens = v; s.mlInfo[fm].ml = r9.M9; s.mlInfo[fm].src = 'm9'; s.ml[fm] = Math.round(r9.M9); }
     });
   });
   // corrections typed since the last run do not move Forecast AI until the planner presses ▶ Jalankan forecast:
@@ -4166,6 +4188,120 @@ function runML(m) {
   if (FCRUN.pending && FCRUN.snap && FCRUN.sig === sig) m.skus.forEach(function (s) { var x = FCRUN.snap[s.key]; if (x) { s.ml = x.ml; s.mlInfo = x.mlInfo; } });
   else { FCRUN.pending = 0; FCRUN.sig = sig; FCRUN.snap = {}; m.skus.forEach(function (s) { FCRUN.snap[s.key] = { ml: s.ml, mlInfo: s.mlInfo }; }); }
 }
+/* ---------- Model v3.1: M9 order forecast + P95 + buffer allocator (the winner of the 13-month backtest) ---------- */
+// M9 beat Forecast HQ ORIG (74.0% vs 62.6% accuracy, Nov 2025 to Nov 2026) and the other models; with its buffer
+// allocator shortfalls fell 33% at the same buffer total. The trained models are ONNX files in model/, run in the
+// browser with onnxruntime-web from vendor/ort/ (WebAssembly, no server code, no internet). M9 forecasts one month
+// ahead (M+1, the plan month); M+2 and M+3 keep the ensemble below. Retrain and replace model/ after each closing
+// with forecaster-ml/v3/onnx/scripts/export_pipeline.py.
+var M9RUN = { st: 'idle', err: null, key: null, res: null, pend: null, ms: null };
+function m9Ok() { return typeof M9 !== 'undefined' && typeof ort !== 'undefined'; }
+function m9Init() {
+  if (M9RUN.st !== 'idle' || !m9Ok()) { if (!m9Ok() && M9RUN.st === 'idle') { M9RUN.st = 'error'; M9RUN.err = 'onnxruntime-web atau model/m9.js tidak termuat'; } return; }
+  M9RUN.st = 'loading';
+  try { ort.env.wasm.numThreads = 1; ort.env.wasm.wasmPaths = new URL('vendor/ort/', location.href).href; } catch (e) {}
+  M9.load(new URL('model/', location.href).href, ort).then(function () { M9RUN.st = 'ready'; gbrRedraw(); },
+    function (e) { M9RUN.st = 'error'; M9RUN.err = String(e && e.message || e); try { renderAll(); } catch (x) {} });
+}
+// Same inputs as the Python table: per SKU and closing month order in (and order in with the replaced SKU's history),
+// HQ ORIG, free stock, stock on hand, KETERANGAN, W1..W5 order in; category / brand / HQ class from the closing.
+function m9Panel(m) {
+  var c = m.src || { monthly: [] }, idx = {}, ext = {};
+  m.all.forEach(function (s) { if (s.nomat) idx['n' + s.nomat] = s; if (s.art) idx['a' + s.art] = s; idx['k' + s.key] = s; });
+  (c.monthly || []).forEach(function (r) {
+    var s = idx['n' + r.nomat] || idx['a' + r.article_code]; if (!s) return;
+    var e = ext[s.key] = ext[s.key] || { m: {} }, x = e.m[r.closing_month] = e.m[r.closing_month] || { free: 0, soh: 0, st: [], w: [0, 0, 0, 0, 0], wt: 0, wn: 0 };
+    x.free += typeof r.free_stock === 'number' ? r.free_stock : 0; x.soh += typeof r.stock_on_hand === 'number' ? r.stock_on_hand : 0;
+    if (r.keterangan) x.st.push(String(r.keterangan));
+    for (var i = 1; i <= 5; i++) { var v = r['order_in_w' + i]; if (typeof v === 'number') { x.w[i - 1] += v; x.wn++; } }
+    var wt = typeof r.order_in_week_total === 'number' ? r.order_in_week_total : r.order_in_week_sum; if (typeof wt === 'number') x.wt += wt;
+    if (!e.cm || r.closing_month >= e.cm) { e.cm = r.closing_month; if (r.category) e.cat = String(r.category).trim(); if (r.brand) e.brand = String(r.brand).trim(); if (typeof r.doi_target_days === 'number') e.doi = r.doi_target_days; }
+  });
+  var cms = m.closingMonths, fm = m.future[0], orig = {};
+  var rows = m.all.map(function (s) {
+    var e = ext[s.key] || { m: {} }, id = s.art ? 'A' + s.art : 'N' + s.nomat, hist = s.oiM || s.oi, months = {};
+    cms.forEach(function (mo) {
+      var x = e.m[mo], o = s.oi[mo];
+      if (o === undefined && !(s.orig[mo] > 0) && !x) return;
+      months[mo] = { oi: o || 0, oi_hist: hist[mo] === undefined || hist[mo] === null ? 0 : hist[mo], f_orig: s.orig[mo] || 0, present: o !== undefined,
+        free: x ? x.free : 0, soh: x ? x.soh : 0, status: x ? x.st.join(' | ') : '', w: x && x.wn ? x.w : [], wtotal: x && x.wn ? x.wt : null };
+    });
+    // a SKU that only has history through another Nomat (Histori dari Nomat / replaced SKU): months before its own rows
+    Object.keys(hist).forEach(function (mo) { if (!months[mo] && cms.indexOf(mo) >= 0 && typeof hist[mo] === 'number') months[mo] = { oi: 0, oi_hist: hist[mo], f_orig: 0, present: false, free: 0, soh: 0, status: '', w: [], wtotal: null }; });
+    orig[id] = (orig[id] || 0) + (typeof s.fhq[fm] === 'number' ? s.fhq[fm] : 0);
+    return { sku: id, key: s.key, cat: e.cat || s.category || 'Other', brand: e.brand || s.brand || 'NA', desc: s.name || '', hq_class: s.hqCls || 'NA', doi_target: e.doi, months: months };
+  }).filter(function (x) { return Object.keys(x.months).length; });
+  // The model works per article code (all Nomats of one article summed, as in the training table); the app keeps
+  // one row per Nomat, so the article's forecast is split back over its Nomats below.
+  var byId = {}, members = {};
+  rows.forEach(function (x) {
+    (members[x.sku] = members[x.sku] || []).push(x.key);
+    var a = byId[x.sku]; if (!a) { byId[x.sku] = x; return; }
+    Object.keys(x.months).forEach(function (mo) {
+      var b = x.months[mo], t = a.months[mo];
+      if (!t) { a.months[mo] = JSON.parse(JSON.stringify(b)); return; }
+      ['oi', 'oi_hist', 'f_orig', 'free', 'soh'].forEach(function (k) { t[k] += b[k]; });
+      t.present = t.present || b.present; if (b.status) t.status = t.status ? t.status + ' | ' + b.status : b.status;
+      if (b.wtotal !== null) { t.w = [0, 1, 2, 3, 4].map(function (i) { return (t.w[i] || 0) + (b.w[i] || 0); }); t.wtotal = (t.wtotal || 0) + b.wtotal; }
+    });
+  });
+  return { panel: { skus: Object.keys(byId).map(function (k) { return byId[k]; }) }, orig: orig, month: fm, members: members };
+}
+// share of each Nomat in its article: order in of the last 3 closings, else Forecast HQ M+1, else equal
+function m9Shares(m, keys, fm) {
+  var by = {}; m.all.forEach(function (s) { by[s.key] = s; });
+  var ss = keys.map(function (k) { return by[k]; }).filter(function (s) { return s && m.skus.indexOf(s) >= 0; });
+  var w = ss.map(function (s) { return m.closingMonths.slice(-3).reduce(function (a, mo) { return a + (s.oi[mo] || 0); }, 0); });
+  if (!w.some(function (v) { return v > 0; })) w = ss.map(function (s) { return s.fhq[fm] || 0; });
+  if (!w.some(function (v) { return v > 0; })) w = ss.map(function () { return 1; });
+  var t = w.reduce(function (a, b) { return a + b; }, 0), out = {}; ss.forEach(function (s, i) { out[s.key] = w[i] / t; });
+  return out;
+}
+// Runs in the background like the regressor; the page redraws when it is done.
+function m9Run(m) {
+  if (!m9Ok() || state.m9Off || !m.future.length || !m.closingMonths.length) return null;
+  if (M9RUN.st === 'idle') m9Init();
+  if (M9RUN.st !== 'ready') return null;
+  var job = m9Panel(m), key = job.month + '|' + JSON.stringify(job.panel) + JSON.stringify(job.orig);
+  if (M9RUN.key === key) return M9RUN.res;
+  if (M9RUN.pend !== key) {
+    M9RUN.pend = key; var t0 = Date.now();
+    M9.predict(ort, job.panel, job.month, job.orig).then(function (rows) {
+      if (M9RUN.pend !== key) return;
+      var by = {}, art = {};
+      rows.forEach(function (r) {
+        var a = art[r.sku] = { M9: r.M9, P95: r.P95, sku: r.sku, cat: r.cat, seg: r.segment, out: r.f.status_out, orig: r.f.F_orig, sh: m9Shares(m, job.members[r.sku] || [], job.month) };
+        Object.keys(a.sh).forEach(function (k) { by[k] = { M9: r.M9 * a.sh[k], P95: r.P95 * a.sh[k], share: a.sh[k], sku: r.sku, cat: r.cat, seg: r.segment, out: r.f.status_out, n: Object.keys(a.sh).length }; });
+      });
+      M9RUN.res = { month: job.month, by: by, art: art, n: Object.keys(by).length }; M9RUN.key = key; M9RUN.pend = null; M9RUN.ms = Date.now() - t0; gbrRedraw();
+    }, function (e) { M9RUN.pend = null; M9RUN.st = 'error'; M9RUN.err = String(e && e.message || e); appError(e); });
+  }
+  return M9RUN.res && M9RUN.res.month === job.month ? M9RUN.res : null; // same month (an edit): keep the last result meanwhile
+}
+function m9Status() {
+  if (!m9Ok()) return 'Model v3.1 tidak termuat (file vendor/ort/ atau model/ tidak ada di server).';
+  if (state.m9Off) return 'Model v3.1 dimatikan: Forecast AI M+1 memakai ensemble lama.';
+  if (M9RUN.st === 'error') return 'Model v3.1 gagal dimuat: ' + M9RUN.err;
+  if (M9RUN.st !== 'ready' || M9RUN.pend) return 'Model v3.1 sedang dimuat…';
+  var P = M9.pipeline();
+  return 'Forecast AI M+1 = M9 (model v3.1, dilatih ' + P.trained_on + ').' + (M9RUN.res ? ' ' + M9RUN.res.n + ' SKU, ' + M9RUN.ms + ' ms.' : '');
+}
+// Buffer per SKU from M9 (pipeline.json "buffer"): B = max(0, M9 × (1 + S + λ) − ORIG), λ one per machine group so
+// the group total is the mill rule's total (allocation) or max(L, step × mill total) with L from P95 (sizing).
+function m9Buffers(m, step) {
+  var R = m.m9; if (!R) return null;
+  var items = [], by = {}; m.skus.forEach(function (s) { by[s.key] = s; });
+  Object.keys(R.art).forEach(function (id) {
+    var a = R.art[id], keys = Object.keys(a.sh).filter(function (k) { return by[k]; }); if (!keys.length) return; // SKUs excluded since the run
+    var lead = keys.slice().sort(function (x, y) { return a.sh[y] - a.sh[x]; })[0], mc = machineOf(by[lead]);
+    items.push({ key: id, sku: id, cat: a.cat, group: mc && !mc.guess ? 'M: ' + mc.v : 'CAT: ' + a.cat, orig: a.orig, M9: a.M9, P95: a.P95, phaseOut: a.orig <= 0 || !!a.out, sh: a.sh });
+  });
+  var out = {};
+  M9.buffer(items, step).forEach(function (it) {
+    Object.keys(it.sh).forEach(function (k) { var o = {}; Object.keys(it).forEach(function (f) { o[f] = it[f]; }); o.B = it.B * it.sh[k]; o.M9 = it.M9 * it.sh[k]; o.orig = it.orig * it.sh[k]; o.artB = it.B; o.artM9 = it.M9; o.artOrig = it.orig; o.n = Object.keys(it.sh).length; out[k] = o; });
+  });
+  return out;
+}
 // Forecast runs on request: an edit in the Forecast sheet counts as pending until ▶ Jalankan forecast (saves a retrain,
 // or an API call once a model runs outside the browser, after every typed number)
 var FCRUN = { pending: 0, snap: null, sig: '' };
@@ -4173,6 +4309,7 @@ function fcRunNow() { FCRUN.pending = 0; FCRUN.snap = null; renderAll(); toast('
 function mlTip(i) {
   if (!i) return '';
   if (i.off) return 'SKU musiman di luar musimnya: Forecast AI 0.';
+  if (i.src === 'm9') return 'Forecast AI = M9 (model v3.1) ' + n(Math.round(i.m9)) + ', P95 ' + n(Math.round(i.p95)) + (typeof i.ens === 'number' ? ' · ensemble lama ' + n(Math.round(i.ens)) : '');
   var parts = MODEL_KEYS.filter(function (k) { return i.wts && i.wts[k] !== undefined; }).map(function (k) {
     return MODELS[k] + ' ' + n(Math.round(i[k])) + ' (' + Math.round(i.wts[k] * 100) + '%)' + (k === 'chronos' && i.chLo !== null ? ' [P10–P90 ' + n(Math.round(i.chLo)) + '–' + n(Math.round(i.chHi)) + ']' : '') + (k === 'hqc' ? ' ×' + fmt.format(Math.round(i.r * 100) / 100) : '');
   });
@@ -4418,7 +4555,7 @@ function renderForecastScreen(c) {
   if (state.sample) ctx.push('<span class="pill p-warn">CONTOH SIMULASI</span>');
   ctx.push('Closing terakhir: <b>' + (L ? monthLabel(L) : 'belum ada') + '</b>');
   ctx.push('Forecast HQ: <b>' + (m.fms.length ? m.fms.map(function (x) { return monthLabel(x) + ' (' + m.fver[x] + ')'; }).join(', ') : 'belum ada') + '</b>');
-  ctx.push('Forecast AI: <b>prototipe Holt + HQ terkoreksi</b>');
+  ctx.push('Forecast AI: <b>' + (m.m9 ? 'M9 (model v3.1) untuk ' + monthLabel(m.m9.month) + ', ensemble untuk M+2 dan M+3' : 'ensemble Holt, HQ terkoreksi, Regressor' + (m.chr && m.chr.model ? ', Chronos' : '')) + '</b>');
   ctx.push('Kunci SKU: <b>Nomat</b>');
   var nCekAll = m.all.filter(function (x) { return x.status === 'cek'; }).length;
   if (m.excl.length || nCekAll) ctx.push('<a href="#" data-goto="Master" data-mmf="st:cek">' + (m.excl.length ? m.excl.length + ' SKU dikecualikan' : '') + (m.excl.length && nCekAll ? ', ' : '') + (nCekAll ? nCekAll + ' perlu cek' : '') + ' → Material master</a>');
@@ -4473,6 +4610,8 @@ function renderForecastScreen(c) {
       'Akurasi uji mundur ensemble vs HQ. Ensemble lebih baik ' + win + ' dari ' + m.bt.length + ' bulan.' + (ma.length ? ' Per model: ' + ma.map(function (x) { return MODELS[x[0]] + ' ' + fmt.format(Math.round(x[1])) + '%'; }).join(' · ') + '.' : '') + (few ? ' Data masih sedikit, angka bisa berubah banyak.' : ''),
       aM > aQ ? 'Lebih akurat' : 'Belum lebih baik', aM > aQ ? 'ok' : 'warn', 'ml');
   } else cards += fcCard('Kinerja Forecast AI', '–', 'Uji mundur butuh minimal 2 bulan closing (ada ' + m.closingMonths.length + ').', 'Data kurang', '');
+  var r9 = m.m9, n9 = 0, o9 = 0; if (r9) m.skus.forEach(function (x) { var q9 = r9.by[x.key]; if (q9) { n9++; o9 += q9.M9; } });
+  cards += fcCard('Model v3.1 (M9) · ' + (r9 ? monthLabel(r9.month) : 'M+1'), r9 ? n(Math.round(o9)) : '–', m9Status() + (r9 ? ' Uji 13 bulan: akurasi 74,0% vs HQ ORIG 62,6%.' : ''), r9 ? n9 + ' SKU' : M9RUN.st === 'error' ? 'Gagal' : 'Memuat', r9 ? 'ok' : M9RUN.st === 'error' ? 'warn' : '');
   $('fcCards').innerHTML = cards; CH.model = m;
   var vital = fcVital(m); m.vital = vital; renderVital(m, vital);
   var fcMod = state.fcModel || '';

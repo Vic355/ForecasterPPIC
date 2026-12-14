@@ -24,6 +24,9 @@ ForecasterPPIC/
 │   │     Rencana produksi         #tabPlan, renderPlan; calendar grid: renderPlanGrid; Tampilan Excel: ppXlDraw;
 │   │                              schedule model (bars, daily targets, skipped days): schedModel
 │   │     Dashboard                d10Brief (header button ▦ Dashboard)
+│   ├── model/                   forecaster v3.1: m9.js (inputs + M9 + buffer allocator), 7 ONNX models, pipeline.json
+│   ├── vendor/                  served locally (no CDN): SheetJS, onnxruntime-web (WebAssembly), fonts
+│   ├── web.config               IIS settings (MIME types for .onnx / .wasm / .mjs, default page); see docs/deploy-iis.md
 │   ├── tabel.js                 Kolom ▾ menu shared by all wide tables: lock (freeze) and hide columns
 │   ├── produksi/index.html      Perencanaan Produksi: daily plan, actual (GR gudang), Monitoring = Balance produksi
 │   ├── mrp/index.html           MRP Bahan Baku: raw material orders from Saran buffer
@@ -31,6 +34,8 @@ ForecasterPPIC/
 ├── src/index.js                 Cloudflare Worker: serves public/ and /api/ask (assistant)
 ├── ingest/                      Python: batch loader for closing files, Chronos forecast
 ├── docs/sistem.md               how the parts fit together
+├── docs/deploy-iis.md           running the site on Windows IIS (company intranet)
+├── test/m9_parity.mjs           browser forecaster vs the Python pipeline
 ├── CHANGELOG.md                 changes over time
 └── wrangler.jsonc               Worker config
 ```
@@ -88,6 +93,30 @@ yellow with the file value in the tooltip. The file's values are never overwritt
 (browser + sheet `koreksi` in the history workbook, listed with a revert button under Cek Data SKU) and applied on top for
 totals, accuracy and the ML. The status chip under each SKU name opens a menu to set Aktif / Perlu cek / Diskontinu /
 Diganti oleh … without leaving the table.
+
+## Forecast model v3.1 (M9, the backtest winner)
+
+**Forecast AI for M+1 is M9**, the model that won the 13-month backtest against the Serang baseline (Nov 2025 to Nov
+2026: 74.0% accuracy against 62.6% for Forecast HQ ORIG; with its buffer allocator, shortfalls −33% and excess −6% at the
+mill rule's buffer total). M9 blends the AE (½ 3-month average + ½ ORIG × the SKU's own ratio), a learned linear mix (M2),
+LightGBM on top of M2 (M3, three seeds) and three small corrections (extra trees, nearest neighbours, a small neural
+network). A second LightGBM model gives P95, the high level used to size the buffer.
+
+- Models: `public/model/*.onnx` and `pipeline.json`, exported by `forecaster-ml/v3/onnx/scripts/export_pipeline.py`
+  (trained on Sep 2025 to Nov 2026, all mills). They run in the browser with onnxruntime-web (`public/vendor/ort/`).
+- Inputs: `public/model/m9.js` rebuilds the 43 inputs of `forecaster_v3.py` (lags, ratio to ORIG, weekly order pattern,
+  free stock, KETERANGAN phase-out / NPD, holidays incl. 2027, EMA / MACD, category momentum, ABC segment). The model
+  works per article code; Nomats of one article are summed and the forecast is split back by their order in of the last
+  3 closings. `test/m9_parity.mjs` checks it against Python: equal inputs and M9 total on Nov and Oct 2026.
+- M9 forecasts one month ahead, so M+2 and M+3 keep the ensemble below. The Forecast card **Model v3.1 (M9)** shows its
+  status; *Model: M9* in the Forecast AI menu shows M9 alone.
+- **Saran buffer**: strategy **Model v3.1 (M9)** is the default for every SKU M9 forecast (except edition / stop SKUs):
+  B = max(0, M9 × (1 + S + λ) − ORIG), at least 100 ctn when above 0, 0 when the SKU has no ORIG for M+1 or is phase-out.
+  S per SKU is in `pipeline.json` (category value for SKUs with under 6 months). λ is one per machine group (category when
+  the machine is unknown) so the group total equals the mill rule's (**Total buffer v3.1: Alokasi**), or
+  max(L, step × mill total) with L from P95 (**Sizing 90% … 60%**). PP = HQ ORIG + B − free stock. M+2 and M+3 use the
+  mill rule on HQ ORIG.
+- Retrain after each closing by re-running the export and replacing `public/model/`.
 
 ## Forecast ML (v2: four models + ensemble)
 
@@ -170,6 +199,14 @@ Three inputs:
   *Muat ulang* and *Tutup*, and data stays in the browser. A history file that fails to unpack, or a file the browser cannot
   read, now shows *gagal dibaca* instead of leaving "Membaca 1 file…" forever.
 - **Rencana produksi day grid** is drawn only while that page is open (it was the slowest part of every redraw).
+
+## Deploy on IIS (intranet)
+
+The site is static files and runs on Windows IIS with the included `public/web.config`: copy `public/` to the server and
+point an IIS site or application at it. The forecast models run in the browser, so no Python or Node is needed on the
+server, and nothing is loaded from the internet. Only the Asisten's free-form answers (`/api/ask`) and the optional server
+copy of the machine master (`/api/mesin`) need the Cloudflare Worker; without them the app falls back to its built-in
+rules and to the browser. Steps and checks: [docs/deploy-iis.md](docs/deploy-iis.md).
 
 ## Deploy (Cloudflare Worker)
 
