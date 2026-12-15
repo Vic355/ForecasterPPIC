@@ -3,6 +3,25 @@
 Changes to the PPIC Decision Support System (Forecast Desk), newest first. Built from the git history and pull requests
 of this repository. Dates are when the change reached `main`. How the parts fit together: [docs/sistem.md](docs/sistem.md).
 
+## 2026-12-15
+
+- **Rencana Buffer (standalone, PR 31).** A separate page that only plans the buffer: demo login, files loaded by hand,
+  three plans (Minimum / Standard / Custom) with a Kisaran Buffer Sugesti per SKU, totals per machine category that can be
+  typed and locked, PP and HQ-vs-OI performance cards, and a plan saved as an Excel file. See README.md.
+
+## 2026-12-14
+
+- **Forecast model v3.1 (M9) in the app, and IIS-ready.** Forecast AI for M+1 is now M9, the winner of the 13-month
+  backtest (74.0% accuracy against 62.6% for HQ ORIG). Its seven ONNX models run in the browser with onnxruntime-web; the
+  inputs are rebuilt in `public/model/m9.js` and match the Python pipeline exactly (`test/m9_parity.mjs`). Saran buffer
+  has a new default strategy **Model v3.1 (M9)**: the buffer above HQ ORIG is shared per machine group by M9 and the safety
+  margin, with the mill rule's total (*Alokasi*) or a smaller total (*Sizing 90–60%*), or a total the planner types per group
+  (*Total buffer per grup*); PP = ORIG + buffer − free stock.
+  Closing reader fixes found while testing: it picks the mill's own sheet (SRG (CT)) instead of Ecomm (CT), reads SALES
+  FORECAST (ORIG) / (REV) instead of the GAP column next to them (also in `ingest/ingest_closing.py`), and reads
+  KETERANGAN. SheetJS, onnxruntime-web and the fonts are served from the site, and `public/web.config` plus
+  [docs/deploy-iis.md](docs/deploy-iis.md) cover running it on Windows IIS without internet.
+
 ## 2026-11-26
 
 - **Rencana produksi Excel in the planner's TUB Planning layout.** *Ekspor Excel* in Rencana produksi and *Excel rencana* in

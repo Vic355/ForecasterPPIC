@@ -14,7 +14,8 @@ Plant: The Univenus Serang (plant 7079). Unit: cartons (CT), tonnes where noted.
 | **Forecast Desk** (PPIC Decision Support System) | `public/index.html` | browser | The main app: reads the Excel files, checks SKUs, forecasts, suggests buffers, builds the production plan. One self-contained HTML file. |
 | **Perencanaan Produksi** | `public/produksi/index.html` | browser | Daily plan per machine and SKU (run bars), actuals pasted from the production report, what-if scenarios. Its own page at `/produksi/`, opened from step 6 or the search bar. |
 | **MRP Bahan Baku** | `public/mrp/index.html` | browser | Raw material requirements (PP M+1..M+3 × BOM), stock vs buffer, order dates and quantities. Its own page at `/mrp/`, opened from Saran buffer or the search bar. |
-| **Worker** | `src/index.js`, `wrangler.jsonc` | Cloudflare | Serves `./public` as static files, plus `/api/ask` (Workers AI) for the Asisten's free-form questions. |
+| **Forecaster v3.1** | `public/model/` (m9.js, ONNX, pipeline.json), `public/vendor/ort/` | browser | M9 order forecast for M+1, P95 and the buffer allocator; the winner of the 13-month backtest. |
+| **Worker** | `src/index.js`, `wrangler.jsonc` | Cloudflare | Serves `./public` as static files, plus `/api/ask` (Workers AI) for the Asisten's free-form questions. On IIS the same `public/` folder is served with `public/web.config` ([deploy-iis.md](deploy-iis.md)); only `/api/*` is missing there. |
 | **Chronos script** | `ingest/forecast_chronos.py` | user's computer | Runs the Chronos foundation model on the exported history and writes `forecast_chronos.csv`, which is dropped back into the app. |
 | **Batch loader** | `ingest/ingest_closing.py` | user's computer | Optional. The same closing extraction into an append-only SQLite store. |
 | **Reference data** | `data/sku_class_hq.csv`, `data/stock_level_2026-10-21.csv` | built in | HQ SKU class (A/B/C/NPD), DOI target and stock levels from the 21 Oct 2026 Stock Level Check. |
@@ -79,7 +80,8 @@ when REV is empty, on the realised side; the Desain 10 Forecast page shows HQ or
 | Regressor | browser | Gradient-boosted trees in plain JS (80 trees, depth 3, log1p target), one per horizon; features: lags, 3-month mean, Forecast HQ, HQ bias, category mean, month, history length, CV |
 | Regressor kuantil | browser | Same trees with pinball loss τ = 0.9, for P90 |
 | Chronos | user's computer | Chronos-2 with Forecast HQ as covariate (or Chronos-Bolt); P10/P50/P90 plus backtest months |
-| **Ensemble** (Forecast AI) | browser | Weighted average, weight ∝ 1 / (WAPE + 0.05)², WAPE from each model's walk-forward one-month-ahead backtest, shrunk toward category and global WAPE |
+| **M9, model v3.1** (Forecast AI M+1) | browser (ONNX) | Blend of the AE, M2, M3 (LightGBM) and three corrections, trained in Python on all mills and exported to ONNX; 74.0% vs HQ ORIG 62.6% over 13 months. See README *Forecast model v3.1*. |
+| **Ensemble** (Forecast AI M+2, M+3; M+1 when M9 is off or has no row) | browser | Weighted average, weight ∝ 1 / (WAPE + 0.05)², WAPE from each model's walk-forward one-month-ahead backtest, shrunk toward category and global WAPE |
 
 The backtest is walk-forward: each closing month is predicted only from earlier months, weights included.
 
