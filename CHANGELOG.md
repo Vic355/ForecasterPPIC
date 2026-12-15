@@ -3,6 +3,12 @@
 Changes to the PPIC Decision Support System (Forecast Desk), newest first. Built from the git history and pull requests
 of this repository. Dates are when the change reached `main`. How the parts fit together: [docs/sistem.md](docs/sistem.md).
 
+## 2026-12-15
+
+- **Rencana Buffer (standalone, PR 31).** A separate page that only plans the buffer: demo login, files loaded by hand,
+  three plans (Minimum / Standard / Custom) with a Kisaran Buffer Sugesti per SKU, totals per machine category that can be
+  typed and locked, PP and HQ-vs-OI performance cards, and a plan saved as an Excel file. See README.md.
+
 ## 2026-12-14
 
 - **Forecast model v3.1 (M9) in the app, and IIS-ready.** Forecast AI for M+1 is now M9, the winner of the 13-month

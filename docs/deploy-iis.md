@@ -73,3 +73,10 @@ The safety margin S per SKU is in `pipeline.json`, so it is refreshed by the sam
 
 Nothing is loaded from the internet: SheetJS (`vendor/xlsx.full.min.js`), onnxruntime-web (`vendor/ort/`) and the fonts
 (`vendor/fonts/`) are served from the site itself. The intranet can be fully cut off from the internet.
+
+## Login
+
+The page has a login screen, but a static site cannot verify a password: it accepts any account and only shows the user
+name in the header and in the saved Excel file. Real access control belongs in IIS. In the site's *Authentication*
+settings disable Anonymous Authentication and enable **Windows Authentication**, so only domain users reach the page.
+Add an *Authorization* rule to limit it to the PPIC group.
