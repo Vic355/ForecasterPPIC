@@ -3,6 +3,24 @@
 Changes to the PPIC Decision Support System (Forecast Desk), newest first. Built from the git history and pull requests
 of this repository. Dates are when the change reached `main`. How the parts fit together: [docs/sistem.md](docs/sistem.md).
 
+## 2026-12-16
+
+- **Perencanaan Produksi becomes the Production Control Center.** `/produksi/` is rebuilt around the schedule: the
+  monthly plan from the Forecast Desk (or an Excel plan) is locked as the base, and every daily change is a revision on top
+  of it that can be saved as a scenario, compared and undone. A sidebar replaces the steps: **Jadwal**, **OI & Brand
+  Change**, Input aktual, Monitor PPIC, Riwayat brand change, OEE & output, Rencana bulanan, Spesifikasi SKU and Aturan
+  peringatan. Machines are grouped by category (toilet roll machines by prefix: SRT, UTT, JRT) with a *Kelompok mesin*
+  filter, and SKU search works on every tab. **Brand change complexity** comes from the SKU spec (format, sheets, width,
+  net, ply, pack; a packaging-only change is *Ringan*); warnings for unstable short runs, brand changes per machine per
+  month, low OEE and month end never lock the schedule. OEE and output per machine × SKU fall back to the same SKU on
+  another machine, then the most similar SKU in the group. Days before today are frozen and a started run is split at
+  today; *Awal bulan* allows manual planning from day one. **Rush orders** get options per machine (extend a running
+  run, insert after today, after a given run) with a preview of what moves. **Optimasi jadwal** reorders runs to cut brand
+  changes with a browser local search, or with Google OR-Tools CP-SAT through `tools/cpsat_jadwal.py`. Kept from the old
+  page: plan from the Forecast Desk, actuals by line id (read by the Forecast Desk TUB export), Excel TUB export with
+  *Rencana + aktual*, template, `.prod.gz` backup, Excel upload. The revised daily plan is written to `ppic_prod` so MRP
+  follows it. The AI assistant bar of the old page is not carried over.
+
 ## 2026-11-26
 
 - **Rencana produksi Excel in the planner's TUB Planning layout.** *Ekspor Excel* in Rencana produksi and *Excel rencana* in
