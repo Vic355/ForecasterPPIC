@@ -53,6 +53,14 @@ html[data-theme=dark] .rel h3 .cur { color: #1b1206; }
 // Newest first. v = pull request number (null for changes before pull requests). Keep in step with CHANGELOG.md.
 var REPO = 'https://github.com/Vic355/ForecasterPPIC/pull/';
 var R = [
+  { v: 32, d: '2026-12-16', t: 'Perencanaan Produksi menjadi Production Control Center: jadwal, OI & Brand Change, optimasi', a: ['Produksi'], p: [
+    '<b>Jadwal jadi tampilan utama.</b> Rencana bulanan dari Forecast Desk (atau file Excel) dikunci sebagai dasar; perubahan harian disimpan sebagai revisi di atasnya, bisa disimpan sebagai skenario, dibandingkan dan diurungkan. Langkah diganti <b>menu samping</b>: Jadwal, OI &amp; Brand Change, Input aktual, Monitor PPIC, Riwayat brand change, OEE &amp; output, Rencana bulanan, Spesifikasi SKU, Aturan peringatan.',
+    'Mesin dikelompokkan per kategori (mesin toilet roll: <b>SRT, UTT, JRT</b>) dengan saringan <b>Kelompok mesin ▾</b>; kolom hari ini dan blok warna SKU yang jalan pada hari terpilih. Pencarian SKU di semua tab.',
+    '<b>Kompleksitas brand change</b> dari spesifikasi SKU (format, lembar, lebar, berat, ply, isi pack; beda kemasan saja = Ringan). Peringatan run pendek sebelum mesin stabil, jumlah brand change per mesin per bulan, OEE rendah dan lewat akhir bulan, <b>tanpa mengunci</b> jadwal.',
+    '<b>OEE &amp; output per mesin × SKU</b>; bila belum ada data: SKU yang sama di mesin lain, lalu SKU dengan nama paling mirip di kelompok mesin. Pada data sungguhan OEE dihitung dari aktual yang diisi.',
+    'Hari yang sudah lewat terkunci, run yang sedang jalan dipotong di hari ini. <b>Awal bulan (susun manual)</b> membuka semua hari. SKU tanpa hari menunggu di <i>Belum dijadwalkan</i> dan bisa ditarik ke mesin.',
+    '<b>OI mendadak</b>: pilihan per mesin (tambah ke run yang jalan, sela mulai besok, setelah run tertentu) dengan pratinjau bagian jadwal yang bergeser. <b>Optimasi jadwal</b>: pencarian lokal di browser atau Google OR-Tools <b>CP-SAT</b> lewat <i>tools/cpsat_jadwal.py</i>.',
+    'Tetap ada: rencana dari Forecast Desk, aktual per baris (dibaca ekspor TUB di Forecast Desk), <b>⇩ Ekspor</b> Excel format TUB dengan lembar Rencana + aktual, template, cadangan .prod.gz dan unggah Excel di Rencana bulanan. Jadwal revisi ikut ke MRP. Bar asisten AI halaman lama tidak dibawa.'] },
   { v: 24, d: '2026-11-26', t: 'Material master, Forecast, Saran buffer dan Rencana produksi lebih rapi', a: ['Forecast Desk'], p: [
     '<b>Material master</b> (nama langkah kembali): kolom <b>No</b>, urutan tetap sehingga baris tidak pindah saat status diubah, dan <b>Status ▾</b> di judul kolom untuk menyaring seperti filter Excel.',
     '<b>OI / Forecast ▸</b> menggantikan tautan Forecast: histori order in, Forecast HQ ORIG dan REV, selisih dan baris sumber per bulan closing. Kolom baru (bisa disembunyikan): <b>Order in</b> dan <b>HQ</b> 3 bulan terakhir.',

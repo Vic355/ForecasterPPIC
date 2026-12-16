@@ -12,7 +12,7 @@ Plant: The Univenus Serang (plant 7079). Unit: cartons (CT), tonnes where noted.
 | Part | File | Runs | What it does |
 | --- | --- | --- | --- |
 | **Forecast Desk** (PPIC Decision Support System) | `public/index.html` | browser | The main app: reads the Excel files, checks SKUs, forecasts, suggests buffers, builds the production plan. One self-contained HTML file. |
-| **Perencanaan Produksi** | `public/produksi/index.html` | browser | Daily plan per machine and SKU (run bars), actuals pasted from the production report, what-if scenarios. Its own page at `/produksi/`, opened from step 6 or the search bar. |
+| **Production Control Center** | `public/produksi/index.html` | browser | Daily schedule per machine and SKU locked to the monthly plan, rush orders (OI) with brand change warnings, actuals, OEE, schedule optimization. Its own page at `/produksi/`, opened from step 6 or the search bar. |
 | **MRP Bahan Baku** | `public/mrp/index.html` | browser | Raw material requirements (PP M+1..M+3 × BOM), stock vs buffer, order dates and quantities. Its own page at `/mrp/`, opened from Saran buffer or the search bar. |
 | **Worker** | `src/index.js`, `wrangler.jsonc` | Cloudflare | Serves `./public` as static files, plus `/api/ask` (Workers AI) for the Asisten's free-form questions. |
 | **Chronos script** | `ingest/forecast_chronos.py` | user's computer | Runs the Chronos foundation model on the exported history and writes `forecast_chronos.csv`, which is dropped back into the app. |
@@ -50,7 +50,7 @@ Kelas SKU    ─┘                                 └─> Forecast HQ vs order
                                                          ▼
                        Rencana produksi (PP per SKU → machines → days)
                                                          ▼
-                       Perencanaan Produksi /produksi/ (daily plan, actuals, scenarios)
+                       Production Control Center /produksi/ (schedule, OI & brand change, actuals)
 
   Saran buffer (PP M+1..M+3) × BOM ─> MRP Bahan Baku /mrp/ (stock + PO vs buffer → order dates and quantities)
 ```
@@ -144,7 +144,7 @@ after a resize. Tables with `data-tt="off"` and the day grids (`.ppg`, `.pg`) ar
 - **Raw materials**: need = PP × BOM per carton (karton pcs, plastik kg, jumbo roll kg), BOM typed per SKU in Material master
   (`state.bom`, sheet `material_master` columns `bom_*`). Empty until filled; the columns can be hidden.
 
-## 6. Production plan and Perencanaan Produksi
+## 6. Production plan and Production Control Center
 
 - **Rencana produksi** plans one month (closing + 1). Two ways: *Otomatis* (the model places every SKU without manual bars,
   live) or *Manual* (only bars placed by hand; SKUs with PP but no bar are red under their area, SKUs without an area are red
@@ -152,9 +152,26 @@ after a resize. Tables with `data-tt="off"` and the day grids (`.ppg`, `.pg`) ar
   biggest PP; each SKU goes to the machine of its type with the earliest free stretch. Bars can be dragged, resized,
   split (A → B → A); daily targets can be typed. Built-in Indonesian holidays 2026–2027; Saturdays on, Sundays off.
   Export to Excel, or **Kirim ke Perencanaan Produksi**.
-- **Perencanaan Produksi** (`/produksi/`) takes that plan (or a plan Excel; date columns up to a chosen day are actuals,
-  no date columns = PP list). Steps: Data masuk, Rencana (grid with draggable bars and action cards), Aktual (paste the
-  output column, check, lock the day), Skenario (rush order / machine stop, preview, apply). Saved in `ppic_prod`.
+- **Production Control Center** (`/produksi/`) takes that plan (or a plan Excel; date columns up to a chosen day are
+  actuals, no date columns = PP list) and locks it as the month's base. The schedule (**Jadwal**) is the main view: one row
+  per machine, grouped by machine category (SRT, UTT, JRT, Facial box, …) with a *Kelompok mesin* filter, run bars per SKU,
+  today's column and what runs on a chosen day. Sidebar: Jadwal, **OI & Brand Change** (rush orders: options per machine
+  with a preview of what moves), Input aktual, Monitor PPIC, Riwayat brand change, OEE & output, Rencana bulanan,
+  Spesifikasi SKU, Aturan peringatan.
+  - Schedule model: per machine a queue of runs; a run starts at max(previous end + changeover, its anchor) and lasts
+    qty ÷ rate working days. Days before today are frozen (a started run is split at today); *Awal bulan* unlocks all days
+    for manual planning at the start of the month. SKUs without machine days wait in *Belum dijadwalkan*.
+  - **Brand change warnings** (never locks): spec distance from the SKU spec (format, sheets, width, net, ply, pack;
+    packaging-only = Ringan), runs shorter than the machine's stabilization days, brand changes per machine per month
+    (yellow ≥ 4, red ≥ 6), low OEE, other machine group, past month end. OEE per machine × SKU falls back to the same SKU on
+    another machine, then the most similar SKU name in the group, then the group average; on real data it is learned from
+    the actuals entered (output ÷ rate).
+  - **Optimasi jadwal**: browser local search over the run order per machine, or export the model to
+    `tools/cpsat_jadwal.py` (Google OR-Tools CP-SAT, `AddCircuit` with sequence-dependent changeovers) and import the result.
+    Both show a preview with the changed runs before applying.
+  - Saved in `ppic_prod`: `plan.base` keeps the locked lines once the schedule is revised, `plan.lines` holds the revised
+    daily plan (MRP reads it), `actual` stays keyed by line id (Forecast Desk TUB export reads it), `pcc` holds the revision
+    (runs, unplaced SKUs, log, OI). Export: Excel TUB layout (with *Rencana + aktual* for re-upload), template, `.prod.gz`.
 
 ### Master mesin (machine master)
 
